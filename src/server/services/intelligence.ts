@@ -5,6 +5,10 @@ import {
   matchScore,
   skillCategory,
 } from "@/lib/skills-intelligence";
+import {
+  appliedStageEnteredAt,
+  needsFourteenDayFollowUp,
+} from "@/lib/case-health";
 const day = 86400000;
 const closed = ["rejected", "withdrawn", "ghosted", "accepted"];
 const responses = new Set([
@@ -24,10 +28,11 @@ const mean = (a: number[]) =>
     ? Math.round((a.reduce((n, v) => n + v, 0) / a.length) * 10) / 10
     : null;
 export async function searchIntelligence(userId: string) {
-  const [apps, skills, profile, messages] = await Promise.all([
+  const [apps, skills, profile, pref, messages] = await Promise.all([
     db.application.findMany({ where: { userId }, include: applicationInclude }),
     db.userSkill.findMany({ where: { userId } }),
     db.searchProfile.findUnique({ where: { userId } }),
+    db.userPreference.findUnique({ where: { userId } }),
     db.emailMessageMetadata.findMany({
       where: { userId },
       include: { actions: true },
@@ -67,7 +72,19 @@ export async function searchIntelligence(userId: string) {
               ? "WAITING"
               : "ACTIVE";
     if (!a.archivedAt && !closed.includes(a.statusId)) {
-      if (age >= 10 && !responded)
+      const fourteenDay = needsFourteenDayFollowUp(a, now);
+      if (fourteenDay.eligible) {
+        const enteredKey =
+          appliedStageEnteredAt(a)?.toISOString().slice(0, 10) || "applied";
+        attention.push({
+          key: `applied14:${a.id}:${enteredKey}`,
+          title: `${a.company}: ${fourteenDay.daysInApplied} days in Applied without follow-up`,
+          href: `/app/cases/${a.id}`,
+          priority: 62,
+          reason:
+            "14+ continuous days in Applied with no response or scheduled follow-up. Draft a follow-up, snooze, or dismiss.",
+        });
+      } else if (age >= 10 && !responded)
         attention.push({
           key: `response:${a.id}`,
           title: `${a.company}: no response in ${age} days`,
@@ -280,8 +297,7 @@ export async function searchIntelligence(userId: string) {
         a.history.some((h) => h.toStatus === "accepted"),
     },
   ].map((s) => ({ name: s.name, count: apps.filter(s.test).length }));
-  const pref = await db.userPreference.findUnique({ where: { userId } }),
-    zone = pref?.timezone || "UTC";
+  const zone = pref?.timezone || "UTC";
   const dateKey = (d: Date) =>
     new Intl.DateTimeFormat("en-CA", {
       timeZone: zone,
@@ -350,6 +366,25 @@ export async function searchIntelligence(userId: string) {
   const demandedSkills = [...demanded.values()].sort(
     (a, b) => b.required - a.required,
   );
+  const offers = apps
+    .filter(
+      (a) =>
+        !a.archivedAt &&
+        ["offer", "accepted", "final-round", "onsite"].includes(a.statusId),
+    )
+    .map((a) => ({
+      id: a.id,
+      company: a.company,
+      position: a.position,
+      status: a.status.label,
+      workMode: a.workMode,
+      location: a.location || "—",
+      salaryMinimum: a.salaryMinimum,
+      salaryMaximum: a.salaryMaximum,
+      salaryCurrency: a.salaryCurrency,
+      matchScore: cases.find((c) => c.id === a.id)?.match.score ?? null,
+    }))
+    .sort((a, b) => (b.salaryMaximum ?? 0) - (a.salaryMaximum ?? 0));
   const activity = apps
     .flatMap((a) =>
       a.activities.map((e) => ({
@@ -394,15 +429,21 @@ export async function searchIntelligence(userId: string) {
       attention: attention.length,
     },
     activity,
+    offers,
   };
 }
 export type Intelligence = Awaited<ReturnType<typeof searchIntelligence>>;
 export async function generateNotifications(userId: string) {
   const data = await searchIntelligence(userId);
-  for (const a of data.attention.filter((a) => a.priority >= 70))
-    await db.notification.upsert({
-      where: { userId_key: { userId, key: a.key } },
-      create: { userId, key: a.key, title: a.title, href: a.href },
-      update: {},
-    });
+  const urgent = data.attention.filter((a) => a.priority >= 70);
+  if (!urgent.length) return;
+  await db.notification.createMany({
+    data: urgent.map((a) => ({
+      userId,
+      key: a.key,
+      title: a.title,
+      href: a.href,
+    })),
+    skipDuplicates: true,
+  });
 }

@@ -1,21 +1,46 @@
 "use client";
 import { useState } from "react";
-import type { Bootstrap } from "@/types/domain";
+import type { Bootstrap, Preference } from "@/types/domain";
 import { api, errorMessage } from "@/lib/client";
 import { Field } from "@/components/ui";
 import { Integrations } from "@/features/inbox/components/integrations";
+import { UtilityBeltPanel } from "@/components/layout/utility-belt";
+import { THEMES } from "@/lib/brand";
 export function Settings({
   data,
   refresh,
   notify,
   setTheme,
+  onUpdatePreference,
+  onResetUtilityBelt,
 }: {
   data: Bootstrap;
   refresh: () => void;
   notify: (m: string, error?: boolean) => void;
   setTheme: (theme: string) => void;
+  onUpdatePreference?: (patch: Partial<Preference>) => void;
+  onResetUtilityBelt?: () => void;
 }) {
   const [busy, setBusy] = useState(false);
+  const [retentionDays, setRetentionDays] = useState("180");
+  async function pruneEmails() {
+    setBusy(true);
+    try {
+      const res = await api<{ ok: boolean; deleted: number }>(
+        "privacy/prune",
+        "POST",
+        { retentionDays: Number(retentionDays) },
+      );
+      refresh();
+      notify(
+        `Pruned ${res.deleted} recruiter email record${res.deleted === 1 ? "" : "s"} older than ${retentionDays} days.`,
+      );
+    } catch (error) {
+      notify(errorMessage(error), true);
+    } finally {
+      setBusy(false);
+    }
+  }
   async function save(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setBusy(true);
@@ -69,8 +94,11 @@ export function Settings({
           </label>
           <Field label="Appearance">
             <select name="theme" defaultValue={data.user.preference.theme}>
-              <option value="dark">Batcave Mode</option>
-              <option value="light">Daylight Mode</option>
+              {THEMES.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.legacyLabel || t.label}
+                </option>
+              ))}
             </select>
           </Field>
           <Field
@@ -94,7 +122,45 @@ export function Settings({
           </p>
         </div>
       </section>
+      {onUpdatePreference && onResetUtilityBelt && (
+        <section className="panel settings-panel">
+          <h2>Utility Belt · Themes &amp; modes</h2>
+          <UtilityBeltPanel
+            preference={data.user.preference}
+            onChange={onUpdatePreference}
+            onReset={onResetUtilityBelt}
+            busy={busy}
+          />
+        </section>
+      )}
       <Integrations notify={notify} refresh={refresh} />
+      <section className="panel settings-panel">
+        <h2>Recruiter email retention</h2>
+        <p className="muted">
+          Manually remove old stored email excerpts and suggestions while
+          keeping your applications intact.
+        </p>
+        <div className="form-body">
+          <Field label="Remove email metadata older than">
+            <select
+              value={retentionDays}
+              onChange={(e) => setRetentionDays(e.target.value)}
+            >
+              <option value="30">30 days</option>
+              <option value="90">90 days</option>
+              <option value="180">180 days</option>
+              <option value="365">1 year</option>
+            </select>
+          </Field>
+          <button
+            className="button secondary"
+            disabled={busy}
+            onClick={() => void pruneEmails()}
+          >
+            Prune old email metadata
+          </button>
+        </div>
+      </section>
     </>
   );
 }

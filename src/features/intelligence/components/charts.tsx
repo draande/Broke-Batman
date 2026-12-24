@@ -10,6 +10,7 @@ import {
   BarChart,
   Bar,
 } from "recharts";
+
 export function Chart({
   data,
   bar = false,
@@ -17,6 +18,18 @@ export function Chart({
   data: { name: string; value: number }[];
   bar?: boolean;
 }) {
+  const hasValues = data.some((d) => d.value > 0);
+  if (!data.length || !hasValues) {
+    return (
+      <div
+        className="chart chart-empty"
+        role="img"
+        aria-label="No chart data yet"
+      >
+        <p className="muted">Not enough recorded signal to plot yet.</p>
+      </div>
+    );
+  }
   return (
     <div
       className="chart"
@@ -43,7 +56,7 @@ export function Chart({
             <YAxis
               type="category"
               dataKey="name"
-              width={130}
+              width={118}
               interval={0}
               stroke="var(--muted)"
               fontSize={11}
@@ -62,7 +75,7 @@ export function Chart({
             />
             <Bar
               dataKey="value"
-              fill="#ddbc60"
+              fill="var(--gold)"
               radius={[0, 4, 4, 0]}
               barSize={15}
               isAnimationActive={false}
@@ -71,12 +84,12 @@ export function Chart({
         ) : (
           <AreaChart
             data={data}
-            margin={{ top: 10, right: 15, bottom: 15, left: -20 }}
+            margin={{ top: 10, right: 15, bottom: 15, left: -16 }}
           >
             <defs>
               <linearGradient id="goldFill" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#ddbc60" stopOpacity={0.3} />
-                <stop offset="100%" stopColor="#ddbc60" stopOpacity={0} />
+                <stop offset="0%" stopColor="var(--gold)" stopOpacity={0.32} />
+                <stop offset="100%" stopColor="var(--gold)" stopOpacity={0} />
               </linearGradient>
             </defs>
             <CartesianGrid stroke="var(--border)" vertical={false} />
@@ -106,7 +119,7 @@ export function Chart({
               isAnimationActive={false}
               type="monotone"
               dataKey="value"
-              stroke="#ddbc60"
+              stroke="var(--gold)"
               strokeWidth={2}
               fill="url(#goldFill)"
             />

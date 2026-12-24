@@ -4,9 +4,11 @@ import Link from "next/link";
 import { ArrowRight, LoaderCircle } from "lucide-react";
 import { api, errorMessage } from "@/lib/client";
 import { Field, Mark } from "@/components/ui";
+
 export function AuthForm({ register = false }: { register?: boolean }) {
-  const [busy, setBusy] = useState(false),
-    [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true);
@@ -20,6 +22,7 @@ export function AuthForm({ register = false }: { register?: boolean }) {
       setBusy(false);
     }
   }
+
   async function demo() {
     setBusy(true);
     setError("");
@@ -31,15 +34,16 @@ export function AuthForm({ register = false }: { register?: boolean }) {
       setBusy(false);
     }
   }
+
   return (
     <main className="auth-page">
       <Link href="/" className="brand">
-        <Mark size={44} />
+        <Mark size={48} />
         <span>
           BROKE BATMAN<small>GOTHAM ISN&apos;T PAYING THE BILLS.</small>
         </span>
       </Link>
-      <section className="panel auth-card">
+      <section className="panel auth-card deco-frame">
         <div className="eyebrow">SECURE ACCESS</div>
         <h1>
           {register ? "Begin your next chapter." : "Welcome to the Batcave."}

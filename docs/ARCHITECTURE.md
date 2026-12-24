@@ -38,7 +38,7 @@ The worker polls queued or expired-lease jobs every two seconds. `--demo-only` f
 
 ## Analytics and operations
 
-Pure calculations live in `lib/analytics.ts`, `lib/search-analytics.ts`, and `lib/skills-intelligence.ts`. `server/services/intelligence.ts` assembles owner-scoped records, signals, weekly comparisons, company groups, and notifications. Historical reach uses status history; response-time averages exclude unfinished observations; source recommendations require minimum samples. Match scores normalize known requirements and show contributing weights. They are descriptive, not hiring predictions.
+Pure calculations live in `lib/analytics.ts`, `lib/case-health.ts`, `lib/email-intelligence.ts`, `lib/timezone.ts`, and `lib/skills-intelligence.ts`. `server/services/intelligence.ts` assembles owner-scoped records, signals, weekly comparisons, company groups, and notifications. Historical reach uses status history; response-time averages exclude unfinished observations; source recommendations require minimum samples. Match scores normalize known requirements and show contributing weights. They are descriptive, not hiring predictions.
 
 Vitest tests logic and PostgreSQL transactions. Playwright tests browser workflows. CI starts PostgreSQL, deploys migrations, runs checks/tests/build, then Chromium against production plus a demo worker.
 

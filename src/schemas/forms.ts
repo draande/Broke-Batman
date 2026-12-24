@@ -134,6 +134,10 @@ export const contactSchema = z.object({
 export const preferenceSchema = z.object({
   weeklyTarget: z.number().int().min(1).max(500),
   streakEnabled: z.boolean(),
-  theme: z.enum(["dark", "light"]),
+  theme: z.enum(["dark", "light", "noir", "beyond"]),
   timezone: interviewSchema.shape.timezone,
+  detectiveVision: z.boolean().optional(),
+  stealthMode: z.boolean().optional(),
+  alfredCommentary: z.boolean().optional(),
+  cinematicEffects: z.boolean().optional(),
 });

@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import type { Intelligence } from "@/server/services/intelligence";
+import { formatSalaryRange } from "@/lib/email-templates";
 import { CaseScores } from "./case-scores";
 export function AnalyticsInsights({
   data,
@@ -158,6 +159,53 @@ export function AnalyticsInsights({
         </div>
         <Link href="/app/skills">Update your skills profile</Link>
       </section>
+      {data.offers.length >= 2 && (
+        <section className="panel intelligence-section">
+          <h2>Offer &amp; final-round comparison</h2>
+          <p>
+            Side-by-side compensation, work mode, and skill alignment for your
+            furthest-along active roles.
+          </p>
+          <div className="intelligence-table-wrap">
+            <table className="intelligence-table">
+              <thead>
+                <tr>
+                  <th>Company</th>
+                  <th>Position</th>
+                  <th>Stage</th>
+                  <th>Salary range</th>
+                  <th>Mode</th>
+                  <th>Location</th>
+                  <th>Match</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.offers.map((o) => (
+                  <tr key={o.id}>
+                    <td>
+                      <Link href={`/app/cases/${o.id}`}>{o.company}</Link>
+                    </td>
+                    <td>{o.position}</td>
+                    <td>{o.status}</td>
+                    <td className="tabular">
+                      {formatSalaryRange(
+                        o.salaryMinimum,
+                        o.salaryMaximum,
+                        o.salaryCurrency,
+                      )}
+                    </td>
+                    <td>{o.workMode}</td>
+                    <td>{o.location}</td>
+                    <td className="tabular">
+                      {o.matchScore !== null ? `${o.matchScore}%` : "—"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
       <CaseScores data={data} />
     </>
   );

@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState, useCallback, useRef } from "react";
 import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   Search,
   List,
@@ -13,10 +14,21 @@ import {
   ChevronLeft,
   ChevronRight,
   RotateCcw,
+  PanelRightOpen,
+  ScanEye,
 } from "lucide-react";
 import { api, dateLabel, errorMessage } from "@/lib/client";
-import type { Application, Bootstrap } from "@/types/domain";
+import { formatSalaryRange } from "@/lib/email-templates";
+import {
+  maskCompany,
+  maskPosition,
+  maskInitials,
+  maskSalary,
+} from "@/lib/stealth";
+import type { Application, BoardItem, Bootstrap } from "@/types/domain";
 import { Badge, Empty, Modal, Skeleton } from "@/components/ui";
+import { CaseDrawer } from "@/features/applications/components/case-drawer";
+
 type Result = {
   items: Application[];
   total: number;
@@ -24,6 +36,48 @@ type Result = {
   page: number;
   pageSize: number;
 };
+
+type BoardResult = {
+  items: BoardItem[];
+  total: number;
+};
+
+const PRESETS: { id: string; label: string; apply: Record<string, string> }[] =
+  [
+    { id: "all", label: "Active", apply: { archived: "false" } },
+    {
+      id: "applied",
+      label: "Applied",
+      apply: { archived: "false", statusId: "applied" },
+    },
+    {
+      id: "interview",
+      label: "Interviewing",
+      apply: { archived: "false", category: "interview" },
+    },
+    {
+      id: "offer",
+      label: "Offers",
+      apply: { archived: "false", statusId: "offer" },
+    },
+    { id: "archived", label: "Archived", apply: { archived: "true" } },
+  ];
+
+const FILTER_KEYS = [
+  "statusId",
+  "category",
+  "company",
+  "location",
+  "workMode",
+  "employmentType",
+  "source",
+  "from",
+  "to",
+  "sort",
+  "direction",
+  "archived",
+];
+
 export function Cases({
   data,
   add,
@@ -35,52 +89,90 @@ export function Cases({
   notify: (message: string, error?: boolean) => void;
   refresh: () => void;
 }) {
-  const [result, setResult] = useState<Result | null>(null),
-    [view, setView] = useState("table"),
-    [q, setQ] = useState(""),
-    [query, setQuery] = useState(""),
-    [filters, setFilters] = useState<Record<string, string>>({}),
-    [showFilters, setShowFilters] = useState(false),
-    [page, setPage] = useState(1),
-    [selected, setSelected] = useState<string[]>([]),
-    [error, setError] = useState(""),
-    [loading, setLoading] = useState(false),
-    [deleteOpen, setDeleteOpen] = useState(false),
-    [busy, setBusy] = useState(false),
-    [reload, setReload] = useState(0),
-    [moving, setMoving] = useState<string[]>([]);
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const [result, setResult] = useState<Result | null>(null);
+  const [board, setBoard] = useState<BoardResult | null>(null);
+  const [view, setView] = useState<string>(() =>
+    searchParams.get("view") === "board" ? "board" : "table",
+  );
+  const [q, setQ] = useState(() => searchParams.get("q") || "");
+  const [query, setQuery] = useState(() => searchParams.get("q") || "");
+  const [filters, setFilters] = useState<Record<string, string>>(() => {
+    const init: Record<string, string> = {};
+    for (const key of FILTER_KEYS) {
+      const value = searchParams.get(key);
+      if (value) init[key] = value;
+    }
+    return init;
+  });
+  const [showFilters, setShowFilters] = useState(false);
+  const [hideEmptyCols, setHideEmptyCols] = useState(false);
+  const [dragTarget, setDragTarget] = useState<string | null>(null);
+  const [page, setPage] = useState(() =>
+    Math.max(1, Number(searchParams.get("page") || 1) || 1),
+  );
+  const [selected, setSelected] = useState<string[]>([]);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [reload, setReload] = useState(0);
+  const [moving, setMoving] = useState<string[]>([]);
+  const [drawerId, setDrawerId] = useState<string | null>(null);
+  const stealth = !!data.user.preference.stealthMode;
+  const detective = !!data.user.preference.detectiveVision;
   const pendingMoves = useRef(new Set<string>());
   const requestVersion = useRef(0);
+
+  // Sync filters, view, search query, and page to the URL for shareable refreshes.
+  useEffect(() => {
+    const params = new URLSearchParams();
+    if (view === "board") params.set("view", "board");
+    if (query) params.set("q", query);
+    if (page > 1 && view === "table") params.set("page", String(page));
+    for (const [k, v] of Object.entries(filters)) {
+      if (v) params.set(k, v);
+    }
+    const qs = params.toString();
+    router.replace(qs ? `/app/cases?${qs}` : "/app/cases", { scroll: false });
+  }, [view, query, page, filters, router]);
+
   useEffect(() => {
     const timer = setTimeout(() => {
       setQuery(q);
-      setPage(1);
+      if (q !== query) setPage(1);
     }, 250);
     return () => clearTimeout(timer);
-  }, [q]);
+  }, [q, query]);
+
   const load = useCallback(async () => {
     const version = ++requestVersion.current;
     setLoading(true);
     setError("");
     try {
-      const params = new URLSearchParams({
-        ...filters,
-        q: query,
-        page: String(page),
-        pageSize: view === "board" ? "100" : "10",
-      });
-      const response = await api<Result>(`applications?${params}`);
-      if (view === "board" && response.pages > 1) {
-        for (let i = 2; i <= response.pages; i++) {
-          const next = await api<Result>(
-            `applications?${new URLSearchParams({ ...filters, q: query, page: String(i), pageSize: "100" })}`,
-          );
-          response.items.push(...next.items);
+      if (view === "board") {
+        const params = new URLSearchParams({
+          ...filters,
+          ...(query ? { q: query } : {}),
+        });
+        const response = await api<BoardResult>(`board?${params}`);
+        if (version === requestVersion.current) {
+          setBoard(response);
+          setSelected([]);
         }
-      }
-      if (version === requestVersion.current) {
-        setResult(response);
-        setSelected([]);
+      } else {
+        const params = new URLSearchParams({
+          ...filters,
+          q: query,
+          page: String(page),
+          pageSize: "10",
+        });
+        const response = await api<Result>(`applications?${params}`);
+        if (version === requestVersion.current) {
+          setResult(response);
+          setSelected([]);
+        }
       }
     } catch (e) {
       if (version === requestVersion.current) setError(errorMessage(e));
@@ -88,13 +180,30 @@ export function Cases({
       if (version === requestVersion.current) setLoading(false);
     }
   }, [filters, query, page, view]);
+
   useEffect(() => {
     void load();
   }, [load, reload, data.analytics.total]);
+
   const filter = (key: string, value: string) => {
-    setFilters((f) => ({ ...f, [key]: value }));
+    setFilters((f) => {
+      const next = { ...f };
+      if (value) next[key] = value;
+      else delete next[key];
+      return next;
+    });
     setPage(1);
   };
+
+  const toggleSort = (column: string) => {
+    setFilters((f) => ({
+      ...f,
+      sort: column,
+      direction: f.sort === column && f.direction === "asc" ? "desc" : "asc",
+    }));
+    setPage(1);
+  };
+
   async function bulk(action: string) {
     setBusy(true);
     try {
@@ -111,50 +220,63 @@ export function Cases({
       setBusy(false);
     }
   }
+
   async function move(id: string, statusId: string) {
-    if (!result || pendingMoves.current.has(id)) return;
-    const previous = result.items.find((a) => a.id === id);
-    if (!previous) return;
+    if (pendingMoves.current.has(id)) return;
+    const status = data.statuses.find((s) => s.id === statusId);
+    if (!status) return;
+    const prevBoard = board;
+    const prevResult = result;
     pendingMoves.current.add(id);
     setMoving([...pendingMoves.current]);
-    const status = data.statuses.find((s) => s.id === statusId)!;
-    setResult({
-      ...result,
-      items: result.items.map((a) =>
-        a.id === id ? { ...a, statusId, status } : a,
-      ),
-    });
+
+    if (view === "board" && board) {
+      setBoard({
+        ...board,
+        items: board.items.map((a) =>
+          a.id === id ? { ...a, statusId, status } : a,
+        ),
+      });
+    } else if (view === "table" && result) {
+      setResult({
+        ...result,
+        items: result.items.map((a) =>
+          a.id === id ? { ...a, statusId, status } : a,
+        ),
+      });
+    }
+
     try {
       await api(`applications/${id}`, "PATCH", { statusId });
       notify(`Case moved to ${status.label}.`);
       refresh();
     } catch (e) {
-      setResult((current) =>
-        current
-          ? {
-              ...current,
-              items: current.items.map((app) =>
-                app.id === id ? previous : app,
-              ),
-            }
-          : current,
-      );
+      if (prevBoard) setBoard(prevBoard);
+      if (prevResult) setResult(prevResult);
       notify(errorMessage(e), true);
     } finally {
       pendingMoves.current.delete(id);
       setMoving([...pendingMoves.current]);
     }
   }
+
   const allSelected =
     !!result?.items.length &&
     result.items.every((a) => selected.includes(a.id));
+  const totalCount = view === "board" ? board?.total : result?.total;
+  const boardItems = board?.items || [];
+  const visibleStatuses =
+    view === "board" && hideEmptyCols
+      ? data.statuses.filter((s) => boardItems.some((a) => a.statusId === s.id))
+      : data.statuses;
+
   return (
     <>
       <div className="page-heading">
         <div>
           <div className="eyebrow">YOUR OPPORTUNITY DOSSIER</div>
           <h1>
-            Cases <span className="count">{result?.total ?? "—"}</span>
+            Cases <span className="count">{totalCount ?? "—"}</span>
           </h1>
           <p>Every lead. Every conversation. Every next step.</p>
         </div>
@@ -163,6 +285,27 @@ export function Cases({
         </button>
       </div>
       <section className="panel cases-panel">
+        <div className="preset-pills" role="group" aria-label="Filter presets">
+          {PRESETS.map((preset) => {
+            const isActive =
+              (filters.archived || "false") === preset.apply.archived &&
+              (filters.statusId || "") === (preset.apply.statusId || "") &&
+              (filters.category || "") === (preset.apply.category || "");
+            return (
+              <button
+                key={preset.id}
+                type="button"
+                className={`preset-pill ${isActive ? "active" : ""}`}
+                onClick={() => {
+                  setFilters({ ...preset.apply });
+                  setPage(1);
+                }}
+              >
+                {preset.label}
+              </button>
+            );
+          })}
+        </div>
         <div className="cases-toolbar">
           <label className="search-box">
             <Search size={17} />
@@ -174,6 +317,16 @@ export function Cases({
             />
           </label>
           <div className="toolbar-actions">
+            {view === "board" && (
+              <label className="checkbox-field compact-check">
+                <input
+                  type="checkbox"
+                  checked={hideEmptyCols}
+                  onChange={(e) => setHideEmptyCols(e.target.checked)}
+                />
+                Hide empty columns
+              </label>
+            )}
             <button
               className={`button secondary ${showFilters ? "chosen" : ""}`}
               onClick={() => setShowFilters(!showFilters)}
@@ -302,6 +455,7 @@ export function Cases({
                   "position",
                   "dateApplied",
                   "updatedAt",
+                  "salaryMaximum",
                 ].map((s) => (
                   <option key={s} value={s}>
                     {s.replace(/([A-Z])/g, " $1")}
@@ -341,7 +495,7 @@ export function Cases({
             </button>
           </div>
         )}
-        {!!selected.length && (
+        {!!selected.length && view === "table" && (
           <div className="bulk-bar">
             <strong>{selected.length} selected</strong>
             <button
@@ -371,15 +525,15 @@ export function Cases({
         {error && (
           <div className="form-error" role="alert">
             {error}
-            <button className="button secondary" onClick={load}>
+            <button className="button secondary" onClick={() => void load()}>
               Retry
             </button>
           </div>
         )}
-        {loading && !result ? (
+        {loading && (view === "board" ? !board : !result) ? (
           <Skeleton />
-        ) : result?.items.length ? (
-          view === "table" ? (
+        ) : view === "table" ? (
+          result?.items.length ? (
             <>
               <div className="table-wrap">
                 <table>
@@ -400,21 +554,57 @@ export function Cases({
                       <th>
                         <button
                           className="sort-button"
-                          onClick={() => {
-                            filter("sort", "company");
-                            filter(
-                              "direction",
-                              filters.direction === "asc" ? "desc" : "asc",
-                            );
-                          }}
+                          onClick={() => toggleSort("company")}
                         >
-                          Company ↕
+                          Company{" "}
+                          {filters.sort === "company"
+                            ? filters.direction === "asc"
+                              ? "↑"
+                              : "↓"
+                            : "↕"}
                         </button>
                       </th>
-                      <th>Position</th>
+                      <th>
+                        <button
+                          className="sort-button"
+                          onClick={() => toggleSort("position")}
+                        >
+                          Position{" "}
+                          {filters.sort === "position"
+                            ? filters.direction === "asc"
+                              ? "↑"
+                              : "↓"
+                            : "↕"}
+                        </button>
+                      </th>
                       <th>Status</th>
+                      <th>
+                        <button
+                          className="sort-button"
+                          onClick={() => toggleSort("salaryMaximum")}
+                        >
+                          Salary{" "}
+                          {filters.sort === "salaryMaximum"
+                            ? filters.direction === "asc"
+                              ? "↑"
+                              : "↓"
+                            : "↕"}
+                        </button>
+                      </th>
                       <th>Location</th>
-                      <th>Applied</th>
+                      <th>
+                        <button
+                          className="sort-button"
+                          onClick={() => toggleSort("dateApplied")}
+                        >
+                          Applied{" "}
+                          {filters.sort === "dateApplied"
+                            ? filters.direction === "asc"
+                              ? "↑"
+                              : "↓"
+                            : "↕"}
+                        </button>
+                      </th>
                       <th>Next event</th>
                       <th>Source</th>
                       <th>
@@ -470,36 +660,76 @@ export function Cases({
                                 className="company-avatar"
                                 aria-hidden="true"
                               >
-                                {app.company
-                                  .split(" ")
-                                  .map((w) => w[0])
-                                  .slice(0, 2)
-                                  .join("")}
+                                {maskInitials(app.company, stealth)}
                               </span>
-                              <strong>{app.company}</strong>
+                              <strong>
+                                {maskCompany(app.company, stealth)}
+                              </strong>
                             </Link>
                           </td>
                           <td>
                             <Link href={`/app/cases/${app.id}`}>
-                              {app.position}
+                              {maskPosition(app.position, stealth)}
                             </Link>
                             <small className="cell-sub">
                               {app.employmentType}
                             </small>
+                            {detective &&
+                              app.health &&
+                              [
+                                "STALE",
+                                "FOLLOW-UP DUE",
+                                "ACTION REQUIRED",
+                              ].includes(app.health) && (
+                                <small className="evidence-tag">
+                                  <ScanEye size={11} />{" "}
+                                  {app.health === "FOLLOW-UP DUE"
+                                    ? "14+ days in Applied"
+                                    : app.health === "STALE"
+                                      ? "No response past stale threshold"
+                                      : "Pending email suggestion"}
+                                </small>
+                              )}
                           </td>
                           <td>
-                            <Badge status={app.status} />
+                            <select
+                              className="inline-status"
+                              aria-label={`Change status for ${app.company}`}
+                              disabled={moving.includes(app.id)}
+                              value={app.statusId}
+                              onChange={(e) =>
+                                void move(app.id, e.target.value)
+                              }
+                            >
+                              {data.statuses.map((s) => (
+                                <option key={s.id} value={s.id}>
+                                  {s.label}
+                                </option>
+                              ))}
+                            </select>
                             <small className="case-health">{app.health}</small>
+                          </td>
+                          <td className="tabular">
+                            {maskSalary(
+                              formatSalaryRange(
+                                app.salaryMinimum,
+                                app.salaryMaximum,
+                                app.salaryCurrency,
+                              ),
+                              stealth,
+                            )}
                           </td>
                           <td>
                             {app.location || "—"}
                             <small className="cell-sub">{app.workMode}</small>
                           </td>
-                          <td>{dateLabel(app.dateApplied)}</td>
+                          <td className="tabular">
+                            {dateLabel(app.dateApplied)}
+                          </td>
                           <td>
                             {events[0] ? (
                               <>
-                                <span>
+                                <span className="tabular">
                                   {dateLabel(
                                     events[0].date,
                                     data.user.preference.timezone,
@@ -517,13 +747,23 @@ export function Cases({
                             <span className="source">{app.source}</span>
                           </td>
                           <td>
-                            <Link
-                              aria-label={`View ${app.company} case`}
-                              href={`/app/cases/${app.id}`}
-                              className="icon-button"
-                            >
-                              <ArrowUpRight size={17} />
-                            </Link>
+                            <div className="row-actions">
+                              <button
+                                type="button"
+                                className="icon-button"
+                                aria-label={`Quick view ${app.company}`}
+                                onClick={() => setDrawerId(app.id)}
+                              >
+                                <PanelRightOpen size={16} />
+                              </button>
+                              <Link
+                                aria-label={`View ${app.company} case`}
+                                href={`/app/cases/${app.id}`}
+                                className="icon-button"
+                              >
+                                <ArrowUpRight size={17} />
+                              </Link>
+                            </div>
                           </td>
                         </tr>
                       );
@@ -546,6 +786,9 @@ export function Cases({
                     <h3>{app.position}</h3>
                     <p>
                       {app.location} · {app.workMode}
+                      {app.salaryMinimum || app.salaryMaximum
+                        ? ` · ${formatSalaryRange(app.salaryMinimum, app.salaryMaximum, app.salaryCurrency)}`
+                        : ""}
                     </p>
                     <small>Applied {dateLabel(app.dateApplied)}</small>
                   </Link>
@@ -580,84 +823,103 @@ export function Cases({
               </div>
             </>
           ) : (
-            <div className="kanban" aria-label="Application kanban board">
-              {data.statuses.map((s) => (
-                <section
-                  className="kanban-column"
-                  key={s.id}
-                  onDragOver={(e) => e.preventDefault()}
-                  onDrop={(e) => {
-                    e.preventDefault();
-                    const id = e.dataTransfer.getData("text/plain");
-                    if (result.items.some((a) => a.id === id))
-                      void move(id, s.id);
-                  }}
-                >
-                  <div className="kanban-title">
-                    <Badge status={s} />
-                    <span>
-                      {result.items.filter((a) => a.statusId === s.id).length}
-                    </span>
-                  </div>
-                  {result.items
-                    .filter((a) => a.statusId === s.id)
-                    .map((app) => (
-                      <article
-                        key={app.id}
-                        className="kanban-card"
-                        draggable
-                        onDragStart={(e) =>
-                          e.dataTransfer.setData("text/plain", app.id)
-                        }
-                      >
-                        <Link href={`/app/cases/${app.id}`}>
-                          <div className="company-avatar">
-                            {app.company
-                              .split(" ")
-                              .map((w) => w[0])
-                              .slice(0, 2)
-                              .join("")}
-                          </div>
-                          <h3>{app.company}</h3>
-                          <span className="case-health">{app.health}</span>
-                          <p>{app.position}</p>
-                          <small>
-                            <MapPin size={12} />
-                            {app.location || app.workMode}
-                          </small>
-                        </Link>
-                        <select
-                          aria-label={`Move ${app.company} to status`}
-                          disabled={moving.includes(app.id)}
-                          value={app.statusId}
-                          onChange={(e) => move(app.id, e.target.value)}
-                        >
-                          {data.statuses.map((status) => (
-                            <option value={status.id} key={status.id}>
-                              {status.label}
-                            </option>
-                          ))}
-                        </select>
-                      </article>
-                    ))}
-                  <div className="drop-hint">Drop a case here</div>
-                </section>
-              ))}
-            </div>
+            !error && (
+              <Empty
+                title={
+                  query || Object.values(filters).some(Boolean)
+                    ? "No cases match your filters."
+                    : "No cases yet."
+                }
+                text={
+                  query || Object.values(filters).some(Boolean)
+                    ? "Try another company, role, or skill."
+                    : "Apparently vigilantism doesn’t count as professional experience."
+                }
+                action={
+                  <button className="button" onClick={add}>
+                    Open a case
+                  </button>
+                }
+              />
+            )
           )
+        ) : boardItems.length ? (
+          <div className="kanban" aria-label="Application kanban board">
+            {visibleStatuses.map((s) => (
+              <section
+                className={`kanban-column ${dragTarget === s.id ? "drag-over" : ""}`}
+                key={s.id}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  if (dragTarget !== s.id) setDragTarget(s.id);
+                }}
+                onDragLeave={() => {
+                  if (dragTarget === s.id) setDragTarget(null);
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setDragTarget(null);
+                  const id = e.dataTransfer.getData("text/plain");
+                  if (boardItems.some((a) => a.id === id)) void move(id, s.id);
+                }}
+              >
+                <div className="kanban-title">
+                  <Badge status={s} />
+                  <span>
+                    {boardItems.filter((a) => a.statusId === s.id).length}
+                  </span>
+                </div>
+                {boardItems
+                  .filter((a) => a.statusId === s.id)
+                  .map((app) => (
+                    <article
+                      key={app.id}
+                      className="kanban-card"
+                      draggable
+                      onDragStart={(e) =>
+                        e.dataTransfer.setData("text/plain", app.id)
+                      }
+                      onDragEnd={() => setDragTarget(null)}
+                    >
+                      <Link href={`/app/cases/${app.id}`}>
+                        <div className="company-avatar">
+                          {app.company
+                            .split(" ")
+                            .map((w) => w[0])
+                            .slice(0, 2)
+                            .join("")}
+                        </div>
+                        <h3>{app.company}</h3>
+                        <span className="case-health">{app.health}</span>
+                        <p>{app.position}</p>
+                        <small>
+                          <MapPin size={12} />
+                          {app.location || app.workMode}
+                        </small>
+                      </Link>
+                      <select
+                        aria-label={`Move ${app.company} to status`}
+                        disabled={moving.includes(app.id)}
+                        value={app.statusId}
+                        onChange={(e) => move(app.id, e.target.value)}
+                      >
+                        {data.statuses.map((status) => (
+                          <option value={status.id} key={status.id}>
+                            {status.label}
+                          </option>
+                        ))}
+                      </select>
+                    </article>
+                  ))}
+                <div className="drop-hint">Drop a case here</div>
+              </section>
+            ))}
+          </div>
         ) : (
           !error && (
             <Empty
-              title={
-                query || Object.values(filters).some(Boolean)
-                  ? "No cases match your filters."
-                  : "No cases yet."
-              }
-              text={
-                query || Object.values(filters).some(Boolean)
-                  ? "Try another company, role, or skill."
-                  : "Apparently vigilantism doesn’t count as professional experience."
-              }
+              title="No cases match your board filters."
+              text="Clear a filter or open a new case."
               action={
                 <button className="button" onClick={add}>
                   Open a case
@@ -667,6 +929,15 @@ export function Cases({
           )
         )}
       </section>
+      {drawerId && (
+        <CaseDrawer
+          id={drawerId}
+          stealth={stealth}
+          timezone={data.user.preference.timezone}
+          onClose={() => setDrawerId(null)}
+          notify={notify}
+        />
+      )}
       <Modal
         open={deleteOpen}
         onClose={() => setDeleteOpen(false)}

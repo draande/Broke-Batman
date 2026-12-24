@@ -6,16 +6,23 @@ import { accessToken, googleRequest } from "@/server/integrations/gmail";
 import { ingestMail } from "@/server/services/email-ingestion";
 import { demoMails } from "@/server/demo/mail-fixtures";
 
-function plainText(part: GmailPart): string {
-  if (part.parts) return part.parts.map(plainText).join("\n");
+export function extractPlainText(part: GmailPart): string {
+  if (part.parts) return part.parts.map(extractPlainText).join("\n");
   const text = part.body?.data
     ? Buffer.from(part.body.data, "base64url").toString("utf8").slice(0, 100000)
     : "";
-  return part.mimeType === "text/html"
-    ? load(text).text()
-    : part.mimeType === "text/plain"
-      ? text
-      : "";
+  if (part.mimeType === "text/html") {
+    const $ = load(text);
+    $("script,style,noscript,iframe,head").remove();
+    $("br").replaceWith("\n");
+    $("p,div,li,tr,h1,h2,h3,h4,h5,h6,section,blockquote").append("\n");
+    return $.text()
+      .replace(/\r/g, "")
+      .replace(/[\t ]+/g, " ")
+      .replace(/\n{3,}/g, "\n\n")
+      .trim();
+  }
+  return part.mimeType === "text/plain" ? text : "";
 }
 export async function requestSync(userId: string) {
   if (!(await db.emailConnection.findUnique({ where: { userId } })))
@@ -59,13 +66,28 @@ export async function runSyncJob(userId: string, demoOnly = false) {
     if (!c) return;
     if (demoOnly && c.mode !== "demo") return;
     const state = await db.syncState.findUniqueOrThrow({ where: { userId } });
+    // Load the user's matchable applications once per sync job instead of per email.
+    const matchableApps = await db.application.findMany({
+      where: { userId },
+      select: {
+        id: true,
+        company: true,
+        position: true,
+        jobPostingURL: true,
+        contacts: { select: { email: true } },
+      },
+    });
     if (c.mode === "demo") {
-      for (const mail of demoMails()) await ingestMail(userId, mail, true);
+      for (const mail of demoMails())
+        await ingestMail(userId, mail, true, matchableApps);
     } else {
       const token = await accessToken(userId),
         headers = { Authorization: `Bearer ${token}` };
-      const q =
-        'newer_than:90d {application interview recruiter assessment "offer letter" "hiring process"}';
+      // Incremental sync using lastSyncedAt with a 2-day overlap buffer to avoid missed messages.
+      const windowFilter = state.lastSyncedAt
+        ? `after:${Math.floor((state.lastSyncedAt.getTime() - 2 * 86400000) / 1000)}`
+        : "newer_than:90d";
+      const q = `${windowFilter} {application interview recruiter assessment "offer letter" "hiring process"}`;
       const query = new URLSearchParams({
         q,
         maxResults: "25",
@@ -100,10 +122,11 @@ export async function runSyncJob(userId: string, demoOnly = false) {
             threadId: m.threadId,
             subject: h("subject"),
             sender: h("from"),
-            body: plainText(m.payload || {}),
+            body: extractPlainText(m.payload || {}),
             receivedAt: new Date(Number(m.internalDate)),
           },
           true,
+          matchableApps,
         );
       }
       if (page.nextPageToken) {

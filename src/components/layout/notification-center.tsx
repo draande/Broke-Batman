@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Bell } from "lucide-react";
 import { api, timeLabel, errorMessage } from "@/lib/client";
 import { Modal } from "@/components/ui";
+
 type Notice = {
   id: string;
   title: string;
@@ -11,33 +12,40 @@ type Notice = {
   readAt: string | null;
   createdAt: string;
 };
+
 export function NotificationCenter({
   notify,
 }: {
   notify: (m: string, e?: boolean) => void;
 }) {
-  const [items, setItems] = useState<Notice[]>([]),
-    [open, setOpen] = useState(false);
+  const [items, setItems] = useState<Notice[]>([]);
+  const [open, setOpen] = useState(false);
+
   const reload = useCallback(
-    () =>
-      api<Notice[]>("notifications")
+    (refresh = false) =>
+      api<Notice[]>(refresh ? "notifications?refresh=1" : "notifications")
         .then(setItems)
         .catch((e) => notify(e.message, true)),
     [notify],
   );
+
   useEffect(() => {
-    void reload();
-    const timer = setInterval(() => void reload(), 60000);
+    void reload(false);
+    const timer = setInterval(() => {
+      if (!document.hidden) void reload(false);
+    }, 60000);
     return () => clearInterval(timer);
   }, [reload]);
+
   async function act(id: string, action: string) {
     try {
       await api(`notifications/${id}`, "PATCH", { action });
-      await reload();
+      await reload(false);
     } catch (e) {
       notify(errorMessage(e), true);
     }
   }
+
   return (
     <>
       <button
@@ -45,7 +53,7 @@ export function NotificationCenter({
         aria-label={`Notifications, ${items.filter((n) => !n.readAt).length} unread`}
         onClick={() => {
           setOpen(true);
-          void reload();
+          void reload(true);
         }}
       >
         <Bell size={18} />

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 180" role="img" aria-labelledby="title">
+  <title id="title">Broke Batman Bat-Signal emblem</title>
+  <defs>
+    <radialGradient id="beam" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#E4BA58" stop-opacity="0.95"/>
+      <stop offset="68%" stop-color="#E4BA58" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#E4BA58" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <circle cx="90" cy="90" r="82" fill="url(#beam)"/>
+  <circle cx="90" cy="90" r="58" fill="#E4BA58"/>
+  <circle cx="90" cy="90" r="53" fill="none" stroke="#101318" stroke-width="1.5" stroke-opacity="0.35"/>
+  <g transform="translate(42 61) scale(1.5)">
+    <path d="M2 9L14 14L20 11L25 2L29 9L32 7L35 9L39 2L44 11L50 14L62 9L55 24L45 25L39 30L34 28L32 39L30 28L25 30L19 25L9 24Z" fill="#101318"/>
+    <path d="M30.4 13.5H33.6L32.8 17.2L34.3 25.5L32 29.8L29.7 25.5L31.2 17.2Z" fill="#E4BA58"/>
+  </g>
+</svg>

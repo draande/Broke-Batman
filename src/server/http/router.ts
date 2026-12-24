@@ -12,10 +12,15 @@ import {
 import { APIError, errorResponse, jsonBody } from "@/server/errors";
 import {
   listApplications,
+  listBoardApplications,
   saveApplication,
   changeStatus,
 } from "@/server/services/applications";
-import { ownedApplication } from "@/server/repositories/applications";
+import { askAlfred } from "@/server/services/alfred";
+import {
+  ownedApplication,
+  ownedApplicationExists,
+} from "@/server/repositories/applications";
 import {
   interviewSchema,
   followUpSchema,
@@ -53,6 +58,10 @@ async function handler(request: Request, context: Context): Promise<Response> {
     const [resource, id, child, childId] = path;
     const method = request.method,
       params = new URL(request.url).searchParams;
+    if (resource === "health" && method === "GET") {
+      await db.$queryRaw`SELECT 1`;
+      return Response.json({ status: "ok" });
+    }
     if (resource === "auth" && method === "POST") {
       if (id === "logout") {
         await logout();
@@ -257,6 +266,9 @@ async function handler(request: Request, context: Context): Promise<Response> {
         results,
       });
     }
+    if (resource === "board" && method === "GET") {
+      return Response.json(await listBoardApplications(userId, params));
+    }
     if (resource === "applications") {
       if (!id) {
         if (method === "GET")
@@ -274,9 +286,10 @@ async function handler(request: Request, context: Context): Promise<Response> {
             action: z.enum(["archive", "restore", "delete"]),
           })
           .parse(await jsonBody(request));
-        const where = { id: { in: input.ids }, userId };
+        const uniqueIds = [...new Set(input.ids)];
+        const where = { id: { in: uniqueIds }, userId };
         const count = await db.application.count({ where });
-        if (count !== new Set(input.ids).size)
+        if (count !== uniqueIds.length)
           throw new APIError(404, "One or more cases were not found.");
         await db.$transaction(async (tx) => {
           if (input.action === "delete")
@@ -289,7 +302,7 @@ async function handler(request: Request, context: Context): Promise<Response> {
               },
             });
             await tx.activity.createMany({
-              data: input.ids.map((applicationId) => ({
+              data: uniqueIds.map((applicationId) => ({
                 applicationId,
                 message:
                   input.action === "archive"
@@ -302,9 +315,10 @@ async function handler(request: Request, context: Context): Promise<Response> {
         return Response.json({ ok: true, count });
       }
       if (!id) throw new APIError(405, "Method not allowed.");
-      const app = await ownedApplication(userId, id);
+      if (!child && method === "GET")
+        return Response.json(await ownedApplication(userId, id));
+      await ownedApplicationExists(userId, id);
       if (!child) {
-        if (method === "GET") return Response.json(app);
         if (method === "PUT")
           return Response.json(
             await saveApplication(userId, await jsonBody(request), id),
@@ -337,6 +351,12 @@ async function handler(request: Request, context: Context): Promise<Response> {
             ]);
           return Response.json(await ownedApplication(userId, id));
         }
+      }
+      if (child === "alfred" && method === "POST") {
+        await limit(`alfred:${userId}`, 60, 3600000);
+        return Response.json(
+          await askAlfred(userId, id, await jsonBody(request)),
+        );
       }
       if (["interviews", "follow-ups", "contacts", "notes"].includes(child)) {
         const owner = { applicationId: id, application: { userId } };

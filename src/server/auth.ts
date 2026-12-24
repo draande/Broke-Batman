@@ -59,6 +59,7 @@ export async function logout() {
       const { payload } = await jwtVerify(
         token,
         new TextEncoder().encode(environment().SESSION_SECRET),
+        { algorithms: ["HS256"], issuer: "broke-batman", audience: "batcave" },
       );
       await db.session.deleteMany({ where: { id: String(payload.jti) } });
     } catch {
@@ -66,6 +67,18 @@ export async function logout() {
     }
   }
   (await cookies()).delete("bat_session");
+}
+export async function pruneExpiredAuthRecords(now = new Date()) {
+  const [sessions, attempts, limits] = await db.$transaction([
+    db.session.deleteMany({ where: { expiresAt: { lt: now } } }),
+    db.oAuthAttempt.deleteMany({ where: { expiresAt: { lt: now } } }),
+    db.rateLimit.deleteMany({ where: { expiresAt: { lt: now } } }),
+  ]);
+  return {
+    sessions: sessions.count,
+    oauthAttempts: attempts.count,
+    rateLimits: limits.count,
+  };
 }
 export function checkOrigin(request: Request) {
   if (

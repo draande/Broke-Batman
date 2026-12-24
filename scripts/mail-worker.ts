@@ -11,7 +11,16 @@ process.on("SIGTERM", () => {
 async function work() {
   const { db } = await import("@/server/db");
   const { runSyncJob } = await import("@/server/jobs/gmail-sync");
+  const { pruneExpiredAuthRecords } = await import("@/server/auth");
+  let lastPrune = 0;
   while (!stopped) {
+    const now = Date.now();
+    if (now - lastPrune > 3600000) {
+      lastPrune = now;
+      await pruneExpiredAuthRecords(new Date(now)).catch(() => {
+        /* Transient cleanup error will retry next hour. */
+      });
+    }
     const jobs = await db.syncState.findMany({
       where: {
         ...(demoOnly ? { user: { emailConnection: { mode: "demo" } } } : {}),

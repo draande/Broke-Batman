@@ -7,6 +7,24 @@ type Item = {
   status: { id: string; label: string; category: string };
   history: { createdAt: Date | string; toStatus: string }[];
 };
+const NON_RESPONSE_STATUSES = [
+  "saved",
+  "preparing",
+  "applied",
+  "withdrawn",
+  "ghosted",
+];
+const POSITIVE_EXCLUDED_STATUSES = [...NON_RESPONSE_STATUSES, "rejected"];
+
+function median(values: number[]): number | null {
+  if (!values.length) return null;
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  const raw =
+    sorted.length % 2 === 0 ? (sorted[mid - 1] + sorted[mid]) / 2 : sorted[mid];
+  return Math.round(raw * 10) / 10;
+}
+
 export function computeAnalytics(
   apps: Item[],
   now = new Date(),
@@ -14,12 +32,10 @@ export function computeAnalytics(
 ) {
   const applied = apps.filter((a) => a.dateApplied);
   const responded = applied.filter((a) =>
-    a.history.some(
-      (h) =>
-        !["saved", "preparing", "applied", "withdrawn", "ghosted"].includes(
-          h.toStatus,
-        ),
-    ),
+    a.history.some((h) => !NON_RESPONSE_STATUSES.includes(h.toStatus)),
+  );
+  const positiveResponses = applied.filter((a) =>
+    a.history.some((h) => !POSITIVE_EXCLUDED_STATUSES.includes(h.toStatus)),
   );
   const interviews = apps.filter((a) =>
     a.history.some((h) =>
@@ -127,7 +143,7 @@ export function computeAnalytics(
         ) / 10,
     };
   });
-  const finals = apps.filter((a) =>
+  const finals = applied.filter((a) =>
     a.history.some(
       (h) => h.toStatus === "final-round" || h.toStatus === "onsite",
     ),
@@ -150,6 +166,7 @@ export function computeAnalytics(
     rejections: apps.filter((a) => a.status.id === "rejected").length,
     ghosted: apps.filter((a) => a.status.id === "ghosted").length,
     responseRate: rate(responded.length, applied.length),
+    positiveResponseRate: rate(positiveResponses.length, applied.length),
     interviewRate: rate(
       interviews.filter((a) => a.dateApplied).length,
       applied.length,
@@ -161,6 +178,7 @@ export function computeAnalytics(
           (responseDays.reduce((a, b) => a + b, 0) / responseDays.length) * 10,
         ) / 10
       : null,
+    medianResponseDays: median(responseDays),
     averageStageDays,
     weekly: week,
     byCompany: by((a) => a.company),

@@ -13,30 +13,33 @@ export default function SocialImage() {
         flexDirection: "column",
         justifyContent: "center",
         padding: 90,
-        background: "#111318",
-        color: "#f1f2f4",
-        borderBottom: "12px solid #d6b55b",
+        background: "#101318",
+        color: "#E9E5D8",
+        borderBottom: "12px solid #E4BA58",
+        position: "relative",
       }}
     >
-      <svg width="104" height="104" viewBox="0 0 48 48">
-        <path d={brand.markPath} fill="#d6b55b" />
+      <svg width="160" height="100" viewBox={brand.markViewBox}>
+        <path d={brand.markPath} fill="#E4BA58" />
+        <path d={brand.tiePath} fill="#101318" />
       </svg>
       <div
         style={{
           display: "flex",
-          fontSize: 76,
+          fontSize: 78,
           fontWeight: 700,
-          marginTop: 26,
+          letterSpacing: "3px",
+          marginTop: 22,
         }}
       >
-        Broke Batman
+        BROKE BATMAN
       </div>
       <div
         style={{
           display: "flex",
-          fontSize: 36,
-          color: "#d6b55b",
-          marginTop: 18,
+          fontSize: 34,
+          color: "#E4BA58",
+          marginTop: 14,
         }}
       >
         Gotham isn&apos;t paying the bills.
@@ -44,12 +47,12 @@ export default function SocialImage() {
       <div
         style={{
           display: "flex",
-          fontSize: 24,
-          color: "#a4abb7",
-          marginTop: 30,
+          fontSize: 22,
+          color: "#9AA2B1",
+          marginTop: 26,
         }}
       >
-        Applications · Interviews · Email intelligence
+        Case Files · Bat-Inbox · Patrol Schedule · Batcomputer Intelligence
       </div>
     </div>,
     size,

@@ -36,12 +36,16 @@ model Session {
 }
 
 model UserPreference {
-  userId        String  @id
-  user          User    @relation(fields: [userId], references: [id], onDelete: Cascade)
-  weeklyTarget  Int     @default(10)
-  streakEnabled Boolean @default(true)
-  theme         String  @default("dark")
-  timezone      String  @default("America/Los_Angeles")
+  userId           String  @id
+  user             User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  weeklyTarget     Int     @default(10)
+  streakEnabled    Boolean @default(true)
+  theme            String  @default("dark")
+  timezone         String  @default("America/Los_Angeles")
+  detectiveVision  Boolean @default(false)
+  stealthMode      Boolean @default(false)
+  alfredCommentary Boolean @default(true)
+  cinematicEffects Boolean @default(true)
 }
 
 model Status {

@@ -61,7 +61,7 @@ test("fictional Gmail sync, review, interview, skills, notifications, analytics 
     .getByRole("button", { name: "Add interview", exact: true })
     .click();
   await expect(
-    page.getByLabel("Date and time (your device timezone)"),
+    page.getByLabel("Date and time (in interview timezone)"),
   ).not.toHaveValue("");
   await page
     .getByRole("button", { name: "Confirm and create interview" })

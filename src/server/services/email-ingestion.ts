@@ -5,17 +5,33 @@ import {
   emailActions,
   type MailInput,
 } from "@/lib/email-intelligence";
+export type MatchableApplication = {
+  id: string;
+  company: string;
+  position: string;
+  jobPostingURL?: string | null;
+  contacts: { email: string }[];
+};
 export async function ingestMail(
   userId: string,
   mail: MailInput,
   requireConnection = false,
+  preloadedApps?: MatchableApplication[],
 ) {
   const classification = classifyEmail(mail);
   if (classification.category === "UNKNOWN") return null;
-  const apps = await db.application.findMany({
-      where: { userId },
-      include: { contacts: true },
-    }),
+  const apps =
+      preloadedApps ??
+      (await db.application.findMany({
+        where: { userId },
+        select: {
+          id: true,
+          company: true,
+          position: true,
+          jobPostingURL: true,
+          contacts: { select: { email: true } },
+        },
+      })),
     match = matchEmail(mail, apps);
   return db.$transaction(async (tx) => {
     if (requireConnection) {

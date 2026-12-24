@@ -1,1 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-labelledby="title"><title id="title">Broke Batman — original geometric vigilante mark</title><rect width="64" height="64" rx="14" fill="#111318"/><g transform="translate(8 8)"><path d="M4 12L15 18L20 8L24 15L28 8L33 18L44 12L38 30L28 32L24 40L20 32L10 30Z" fill="#d6b55b"/><path d="M16 23L22 25M26 25L32 23" stroke="#111318" stroke-width="2.5"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-labelledby="title">
+  <title id="title">Broke Batman — original geometric bat-and-tie mark</title>
+  <rect width="64" height="64" rx="12" fill="#101318"/>
+  <rect x="2.5" y="2.5" width="59" height="59" rx="10" fill="none" stroke="#E4BA58" stroke-opacity="0.35" stroke-width="1.25"/>
+  <g transform="translate(5 14) scale(0.84375)">
+    <path d="M2 9L14 14L20 11L25 2L29 9L32 7L35 9L39 2L44 11L50 14L62 9L55 24L45 25L39 30L34 28L32 39L30 28L25 30L19 25L9 24Z" fill="#E4BA58"/>
+    <path d="M30.4 13.5H33.6L32.8 17.2L34.3 25.5L32 29.8L29.7 25.5L31.2 17.2Z" fill="#101318"/>
+  </g>
+</svg>

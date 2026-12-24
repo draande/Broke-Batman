@@ -15,7 +15,9 @@ import {
 } from "lucide-react";
 import type { Bootstrap } from "@/types/domain";
 import { timeLabel } from "@/lib/client";
-import { Empty } from "@/components/ui";
+import { Empty, SkylineStrip, BatSignalGraphic } from "@/components/ui";
+import { alfredCopy } from "@/lib/brand";
+import { maskCompany, maskPosition } from "@/lib/stealth";
 const Chart = dynamic(
   () =>
     import("@/features/intelligence/components/charts").then((m) => m.Chart),
@@ -23,9 +25,59 @@ const Chart = dynamic(
     loading: () => <div className="skeleton chart" />,
   },
 );
-export function Dashboard({ data, add }: { data: Bootstrap; add: () => void }) {
+export function Dashboard({
+  data,
+  add,
+  onOpenSignal,
+  urgentCount = 0,
+}: {
+  data: Bootstrap;
+  add: () => void;
+  onOpenSignal?: () => void;
+  urgentCount?: number;
+}) {
   const a = data.analytics,
     p = data.user.preference;
+  const stealth = !!p.stealthMode;
+  const commentary = p.alfredCommentary !== false;
+  const cinematic = p.cinematicEffects !== false;
+  const now = new Date();
+  const nextInterview = data.interviews
+    .filter((i) => i.outcome === "Scheduled" && new Date(i.startsAt) > now)
+    .sort((x, y) => +new Date(x.startsAt) - +new Date(y.startsAt))[0];
+  const overdueFollowUp = data.followUps
+    .filter((f) => !f.completedAt && new Date(f.dueAt) < now)
+    .sort((x, y) => +new Date(x.dueAt) - +new Date(y.dueAt))[0];
+  const nextFollowUp = data.followUps
+    .filter((f) => !f.completedAt && new Date(f.dueAt) >= now)
+    .sort((x, y) => +new Date(x.dueAt) - +new Date(y.dueAt))[0];
+
+  const briefing =
+    nextInterview && +new Date(nextInterview.startsAt) - +now <= 48 * 3600000
+      ? {
+          eyebrow: "IMMINENT INTERVIEW",
+          title: `${nextInterview.type} interview · ${maskCompany(nextInterview.application.company, stealth)}`,
+          sub: `${maskPosition(nextInterview.application.position, stealth)} · ${timeLabel(nextInterview.startsAt, nextInterview.timezone)}`,
+          href: `/app/cases/${nextInterview.applicationId}`,
+          cta: "Open interview notes",
+        }
+      : overdueFollowUp
+        ? {
+            eyebrow: "OVERDUE FOLLOW-UP",
+            title: `${stealth ? "Protected Follow-up" : overdueFollowUp.title} · ${maskCompany(overdueFollowUp.application.company, stealth)}`,
+            sub: `${maskPosition(overdueFollowUp.application.position, stealth)} · Due ${timeLabel(overdueFollowUp.dueAt, p.timezone)}`,
+            href: `/app/cases/${overdueFollowUp.applicationId}`,
+            cta: "Open case",
+          }
+        : nextFollowUp
+          ? {
+              eyebrow: "NEXT SCHEDULED TASK",
+              title: `${stealth ? "Protected Task" : nextFollowUp.title} · ${maskCompany(nextFollowUp.application.company, stealth)}`,
+              sub: `Due ${timeLabel(nextFollowUp.dueAt, p.timezone)}`,
+              href: `/app/cases/${nextFollowUp.applicationId}`,
+              cta: "Review task",
+            }
+          : null;
   const missions = [
     ...data.interviews
       .filter(
@@ -99,18 +151,71 @@ export function Dashboard({ data, add }: { data: Bootstrap; add: () => void }) {
   ];
   return (
     <>
-      <div className="page-heading">
-        <div>
-          <div className="eyebrow">
-            MISSION CONTROL <span className="signal" />
+      <div className="dashboard-banner">
+        <SkylineStrip />
+        <div className="page-heading">
+          <div>
+            <div className="eyebrow">
+              MISSION CONTROL <span className="signal" />
+            </div>
+            <h1>
+              Good evening,{" "}
+              {stealth ? "Detective" : data.user.name.split(" ")[0]}.
+            </h1>
+            <p>
+              {a.offers > 0
+                ? alfredCopy.offerBanner(commentary)
+                : "Gotham isn't paying the bills. Time to find employment."}
+            </p>
           </div>
-          <h1>Good evening, {data.user.name.split(" ")[0]}.</h1>
-          <p>Gotham isn&apos;t paying the bills. Time to find employment.</p>
+          <button className="button" onClick={add}>
+            + Open a case
+          </button>
         </div>
-        <button className="button" onClick={add}>
-          + Open a case
-        </button>
       </div>
+
+      <section
+        className={`panel gotham-briefing deco-frame ${cinematic && a.offers > 0 ? "cinematic-reveal" : ""}`}
+        aria-label="Gotham Briefing"
+      >
+        <div className="briefing-left">
+          <div className="eyebrow">
+            GOTHAM BRIEFING · {briefing ? briefing.eyebrow : "STANDBY"}
+          </div>
+          {briefing ? (
+            <>
+              <h2>{briefing.title}</h2>
+              <p>{briefing.sub}</p>
+            </>
+          ) : (
+            <>
+              <h2>No urgent case demanding the rooftop.</h2>
+              <p>{alfredCopy.noPendingBriefing(commentary)}</p>
+            </>
+          )}
+        </div>
+        <div className="briefing-actions">
+          {briefing ? (
+            <Link href={briefing.href} className="button">
+              {briefing.cta} <ArrowRight size={15} />
+            </Link>
+          ) : (
+            <Link href="/app/cases" className="button secondary">
+              Review saved roles
+            </Link>
+          )}
+          <button
+            type="button"
+            className={`button secondary signal-chip ${urgentCount > 0 ? "lit" : ""}`}
+            onClick={onOpenSignal}
+          >
+            <BatSignalGraphic size={17} lit={urgentCount > 0} />
+            {urgentCount > 0
+              ? `${urgentCount} Bat-Signal item${urgentCount === 1 ? "" : "s"}`
+              : "Bat-Signal dark"}
+          </button>
+        </div>
+      </section>
       <div className="metrics">
         {metrics.map(({ title, value, Icon, sub }) => (
           <article className="panel metric" key={title}>
@@ -206,8 +311,8 @@ export function Dashboard({ data, add }: { data: Bootstrap; add: () => void }) {
                   <CalendarDays size={18} />
                 </span>
                 <div>
-                  <strong>{m.title}</strong>
-                  <p>{m.app.company}</p>
+                  <strong>{stealth ? "Protected Mission" : m.title}</strong>
+                  <p>{maskCompany(m.app.company, stealth)}</p>
                   <small
                     className={new Date(m.date) < new Date() ? "danger" : ""}
                   >
@@ -239,10 +344,14 @@ export function Dashboard({ data, add }: { data: Bootstrap; add: () => void }) {
               >
                 <span className="activity-dot" />
                 <div>
-                  <strong>{item.message}</strong>
+                  <strong>
+                    {stealth ? "Activity recorded" : item.message}
+                  </strong>
                   <p>
-                    {item.application.company}{" "}
-                    <span>· {item.application.position}</span>
+                    {maskCompany(item.application.company, stealth)}{" "}
+                    <span>
+                      · {maskPosition(item.application.position, stealth)}
+                    </span>
                   </p>
                 </div>
                 <small>{timeLabel(item.createdAt, p.timezone)}</small>
@@ -262,7 +371,9 @@ export function Dashboard({ data, add }: { data: Bootstrap; add: () => void }) {
           <section className="panel streak">
             <Flame size={26} />
             <strong>{a.streak} day streak</strong>
-            {a.streak >= 7 && <small>Alfred recommends sunlight.</small>}
+            {a.streak >= 7 && (
+              <small>{alfredCopy.streakSeven(commentary)}</small>
+            )}
             <p>
               {a.today} application{a.today === 1 ? "" : "s"} today.
             </p>
@@ -290,9 +401,13 @@ export function AnalyticsPage({ data }: { data: Bootstrap }) {
           Export cases <ArrowUpRight size={16} />
         </Link>
       </div>
-      <div className="metrics four">
+      <div className="metrics">
         {[
           { label: "Response rate", value: `${a.responseRate}%` },
+          {
+            label: "Positive response",
+            value: `${a.positiveResponseRate}%`,
+          },
           { label: "Interview rate", value: `${a.interviewRate}%` },
           { label: "Offer rate", value: `${a.offerRate}%` },
           {
@@ -301,6 +416,13 @@ export function AnalyticsPage({ data }: { data: Bootstrap }) {
               a.averageResponseDays === null
                 ? "—"
                 : `${a.averageResponseDays} ${a.averageResponseDays === 1 ? "day" : "days"}`,
+          },
+          {
+            label: "Median response",
+            value:
+              a.medianResponseDays === null
+                ? "—"
+                : `${a.medianResponseDays} ${a.medianResponseDays === 1 ? "day" : "days"}`,
           },
         ].map((m) => (
           <div className="panel metric" key={m.label}>

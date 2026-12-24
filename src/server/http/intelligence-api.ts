@@ -10,6 +10,7 @@ import {
 } from "@/server/integrations/gmail";
 import { requestSync } from "@/server/jobs/gmail-sync";
 import { canonicalSkill } from "@/lib/skills-intelligence";
+import { buildICS } from "@/lib/ics";
 import {
   generateNotifications,
   searchIntelligence,
@@ -159,7 +160,14 @@ export async function intelligenceAPI(
         where,
         include: {
           actions: true,
-          application: { select: { id: true, company: true, position: true } },
+          application: {
+            select: {
+              id: true,
+              company: true,
+              position: true,
+              status: { select: { id: true, label: true } },
+            },
+          },
         },
         orderBy: { receivedAt: "desc" },
         take: 20,
@@ -210,9 +218,148 @@ export async function intelligenceAPI(
     const result = await reviewSuggestion(userId, id, input);
     return Response.json(result);
   }
+  if (resource === "calendar" && method === "GET") {
+    const interviewId = params.get("interviewId");
+    const [interviews, apps] = await Promise.all([
+      db.interview.findMany({
+        where: {
+          application: { userId, archivedAt: null },
+          outcome: "Scheduled",
+          ...(interviewId ? { id: interviewId } : {}),
+        },
+        include: {
+          application: {
+            select: {
+              id: true,
+              company: true,
+              position: true,
+              location: true,
+            },
+          },
+        },
+        orderBy: { startsAt: "asc" },
+      }),
+      interviewId
+        ? Promise.resolve([])
+        : db.application.findMany({
+            where: {
+              userId,
+              archivedAt: null,
+              applicationDeadline: { not: null },
+            },
+            select: {
+              id: true,
+              company: true,
+              position: true,
+              applicationDeadline: true,
+            },
+          }),
+    ]);
+    const events = [
+      ...interviews.map((i) => ({
+        uid: `interview-${i.id}`,
+        title: `${i.type} interview · ${i.application.company}`,
+        description: `${i.application.position}${i.interviewer ? `\nInterviewer: ${i.interviewer}` : ""}${i.meetingURL ? `\nMeeting: ${i.meetingURL}` : ""}`,
+        location: i.meetingURL || i.application.location || "",
+        url: i.meetingURL || undefined,
+        startsAt: i.startsAt,
+        durationMinutes: 45,
+      })),
+      ...apps
+        .filter((a) => a.applicationDeadline)
+        .map((a) => ({
+          uid: `deadline-${a.id}`,
+          title: `Application deadline · ${a.company}`,
+          description: a.position,
+          startsAt: a.applicationDeadline!,
+          allDay: true,
+        })),
+    ];
+    return new Response(buildICS(events), {
+      headers: {
+        "Content-Type": "text/calendar; charset=utf-8",
+        "Content-Disposition": `attachment; filename="${interviewId ? "interview" : "broke-batman-missions"}.ics"`,
+        "Cache-Control": "no-store",
+      },
+    });
+  }
+  if (resource === "search" && method === "GET") {
+    const q = (params.get("q") || "").trim().slice(0, 200);
+    if (!q) return Response.json({ apps: [], mails: [], contacts: [] });
+    const [apps, mails, contacts] = await Promise.all([
+      db.application.findMany({
+        where: {
+          userId,
+          OR: [
+            { company: { contains: q, mode: "insensitive" } },
+            { position: { contains: q, mode: "insensitive" } },
+            { jobDescription: { contains: q, mode: "insensitive" } },
+            { location: { contains: q, mode: "insensitive" } },
+            { source: { contains: q, mode: "insensitive" } },
+            { notes: { some: { body: { contains: q, mode: "insensitive" } } } },
+            {
+              skills: {
+                some: {
+                  skill: { name: { contains: q, mode: "insensitive" } },
+                },
+              },
+            },
+          ],
+        },
+        select: {
+          id: true,
+          company: true,
+          position: true,
+          createdAt: true,
+          status: { select: { label: true, category: true } },
+        },
+        take: 6,
+      }),
+      db.emailMessageMetadata.findMany({
+        where: {
+          userId,
+          OR: [
+            { subject: { contains: q, mode: "insensitive" } },
+            { sender: { contains: q, mode: "insensitive" } },
+            { snippet: { contains: q, mode: "insensitive" } },
+            { company: { contains: q, mode: "insensitive" } },
+          ],
+        },
+        select: {
+          id: true,
+          subject: true,
+          sender: true,
+          category: true,
+          applicationId: true,
+          receivedAt: true,
+        },
+        orderBy: { receivedAt: "desc" },
+        take: 5,
+      }),
+      db.contact.findMany({
+        where: {
+          application: { userId },
+          OR: [
+            { name: { contains: q, mode: "insensitive" } },
+            { email: { contains: q, mode: "insensitive" } },
+          ],
+        },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          role: true,
+          applicationId: true,
+          application: { select: { company: true } },
+        },
+        take: 5,
+      }),
+    ]);
+    return Response.json({ apps, mails, contacts });
+  }
   if (resource === "notifications") {
     if (method === "GET") {
-      await generateNotifications(userId);
+      if (params.get("refresh") === "1") await generateNotifications(userId);
       return Response.json(
         await db.notification.findMany({
           where: { userId, dismissedAt: null },
@@ -238,29 +385,41 @@ export async function intelligenceAPI(
       return Response.json({ ok: true });
     }
   }
-  if (resource === "privacy" && method === "DELETE") {
-    const input = z
-      .object({
-        scope: z.enum(["email", "all"]),
-        confirmation: z.literal("DELETE"),
-      })
-      .parse(await jsonBody(request));
-    await disconnect(userId);
-    await db.$transaction([
-      db.emailMessageMetadata.deleteMany({ where: { userId } }),
-      db.activity.deleteMany({
-        where: { application: { userId }, source: "Gmail" },
-      }),
-      db.notification.deleteMany({ where: { userId } }),
-      ...(input.scope === "all"
-        ? [
-            db.application.deleteMany({ where: { userId } }),
-            db.userSkill.deleteMany({ where: { userId } }),
-            db.searchProfile.deleteMany({ where: { userId } }),
-          ]
-        : []),
-    ]);
-    return Response.json({ ok: true });
+  if (resource === "privacy") {
+    if (method === "POST" && id === "prune") {
+      const input = z
+        .object({ retentionDays: z.number().int().min(7).max(3650) })
+        .parse(await jsonBody(request));
+      const cutoff = new Date(Date.now() - input.retentionDays * 86400000);
+      const deleted = await db.emailMessageMetadata.deleteMany({
+        where: { userId, receivedAt: { lt: cutoff } },
+      });
+      return Response.json({ ok: true, deleted: deleted.count });
+    }
+    if (method === "DELETE") {
+      const input = z
+        .object({
+          scope: z.enum(["email", "all"]),
+          confirmation: z.literal("DELETE"),
+        })
+        .parse(await jsonBody(request));
+      await disconnect(userId);
+      await db.$transaction([
+        db.emailMessageMetadata.deleteMany({ where: { userId } }),
+        db.activity.deleteMany({
+          where: { application: { userId }, source: "Gmail" },
+        }),
+        db.notification.deleteMany({ where: { userId } }),
+        ...(input.scope === "all"
+          ? [
+              db.application.deleteMany({ where: { userId } }),
+              db.userSkill.deleteMany({ where: { userId } }),
+              db.searchProfile.deleteMany({ where: { userId } }),
+            ]
+          : []),
+      ]);
+      return Response.json({ ok: true });
+    }
   }
   return null;
 }

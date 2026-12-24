@@ -24,19 +24,22 @@ I wanted a project with more interesting problems than another CRUD dashboard: m
 
 ## What it does
 
-- **Cases:** searchable, filtered tables and Kanban; status history, notes, contacts, duplicate warnings, archive/restore, and bulk actions.
-- **Job postings:** paste text or fetch a public job URL; review extracted requirements, salary, and skills before saving. Local parsing works without an AI key.
-- **Bat-Inbox:** Gmail read-only OAuth, queued sync, classification, evidence-based case matching, and approval of suggested changes. A fictional inbox exercises the same ingestion pipeline.
-- **Missions:** interviews, deadlines, and follow-ups with timezone-aware display and completion controls.
-- **Batcomputer Intelligence:** historical funnel, source conversion, observed response times, weekly comparisons, company signals, activity, and streaks.
-- **Skills:** proficiency profile, normalized aliases, required/preferred skills, and an explained match score. It does not predict hiring outcomes.
-- **Everyday controls:** notifications, Ctrl/Cmd+K search, CSV preview/import/export, JSON backup, and persistent dark/daylight themes.
+- **Mission Control & Gotham Briefing:** stepped Art Deco skyline strip, deterministic single-priority next-action briefing, and a live clickable Bat-Signal queue reusing existing notifications.
+- **Utility Belt (Themes & Modes):** four per-user themes — **Batcave**, **Wayne Manor**, **Gotham Noir**, and **Beyond** — plus independent toggles for **Detective Vision** (evidence tags), **Stealth Mode** (display masking for screen sharing), **Alfred's Commentary**, and **Cinematic Effects**.
+- **Cases:** searchable, URL-persisted filtered tables and Kanban with presets, inline status updates, salary formatting, quick **Case Dossier Drawer**, **14-day Applied reminder**, duplicate warnings, archive/restore, and bulk actions.
+- **Ask Alfred:** four local-first case actions (**Brief me**, **Find gaps**, **Tailor a bullet**, **Read the signal**) with explicit consent before any optional external AI call. Zero auto-send and never invents credentials or metrics.
+- **Job postings:** paste text or fetch a public job URL; review extracted requirements, salary, and skills before saving. Local parsing works without an AI key; optional AI provider supports OpenAI-compatible, Anthropic, and Gemini endpoints.
+- **Bat-Inbox:** Gmail read-only OAuth, queued incremental sync, natural-date and ATS-aware classification/matching, keyboard triage (`J`/`K`/`A`/`D`), explicit `From → To` approval preview, and overlap/timezone-safe interview confirmation. A fictional inbox exercises the same ingestion pipeline.
+- **Missions & Calendar:** interviews, deadlines, and follow-ups with list/month calendar views, timezone-aware display, `.ics` calendar export, completion controls, and copyable follow-up/thank-you drafts.
+- **Batcomputer Intelligence:** historical funnel (consistent submitted-case denominators), positive response rate, median/average response times, source conversion, weekly comparisons, company signals, activity, and streaks.
+- **Skills:** single-source 80+ term taxonomy with normalized aliases, proficiency profile, required/preferred skills, and an explained match score. It does not predict hiring outcomes.
+- **Everyday controls:** visibility-aware notifications, multi-entity Ctrl/Cmd+K search (cases, contacts, emails), CSV preview/import/export, JSON backup, manual email retention pruning, and persistent dark/daylight themes with zero flash.
 
 ## The fun stuff
 
 Cases at Wayne Enterprises, LexCorp, and the Daily Planet. A tiny Wayne Manor footer. A familiar ten-key sequence that says “I'm Batman.” Alfred recommends sunlight after a seven-day streak.
 
-The geometric vigilante mark is original. The controls still say what they do.
+The original geometric bat-and-tie mark, Bat-Signal, and skyline SVGs live in `public/brand/` and share geometry with the app, favicon, and social preview. The controls still say what they do.
 
 ## Architecture
 
@@ -114,7 +117,7 @@ Set a unique `DEMO_PASSWORD` in `.env`, then `npm run db:seed` creates `bruce@de
 
 For production: set the public `APP_URL` before `npm run build` so static social metadata uses the right origin, then `npm start`. Set `DEMO_ENABLED=true` only if you want public demo workspace creation. A public deployment needs HTTPS and its own secrets/database.
 
-`docker compose up -d db` runs PostgreSQL from [compose.yaml](compose.yaml). The optional `web` service builds the standalone app. Compose does not start a mail worker; run it separately. Docker packaging has not been executed in the current local environment.
+`docker compose up -d db` runs PostgreSQL from [compose.yaml](compose.yaml). The `web` and `worker` services build the standalone app and mail worker with database/HTTP health checks. Docker packaging has not been executed in the current local environment.
 
 </details>
 

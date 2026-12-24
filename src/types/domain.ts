@@ -23,8 +23,29 @@ export type Preference = {
   streakEnabled: boolean;
   theme: string;
   timezone: string;
+  detectiveVision?: boolean;
+  stealthMode?: boolean;
+  alfredCommentary?: boolean;
+  cinematicEffects?: boolean;
 };
 export type AppRef = { id: string; company: string; position: string };
+export type BoardItem = {
+  id: string;
+  company: string;
+  position: string;
+  statusId: string;
+  status: Status;
+  location: string;
+  workMode: string;
+  employmentType: string;
+  salaryMinimum: number | null;
+  salaryMaximum: number | null;
+  salaryCurrency: string;
+  dateApplied: string | null;
+  updatedAt: string;
+  archivedAt: string | null;
+  health?: string;
+};
 export type Interview = Application["interviews"][number] & {
   application: AppRef;
 };
@@ -50,7 +71,14 @@ export type Mail = Serialized<
   Prisma.EmailMessageMetadataGetPayload<{
     include: {
       actions: true;
-      application: { select: { id: true; company: true; position: true } };
+      application: {
+        select: {
+          id: true;
+          company: true;
+          position: true;
+          status: { select: { id: true; label: true } };
+        };
+      };
     };
   }>
 >;

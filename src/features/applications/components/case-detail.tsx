@@ -12,12 +12,25 @@ import {
   Mail,
   CircleCheck,
   Clock3,
+  CalendarPlus,
+  Copy,
 } from "lucide-react";
+import { draftFollowUpEmail, draftThankYouEmail } from "@/lib/email-templates";
 import type { Application, Bootstrap } from "@/types/domain";
 import { api, dateLabel, timeLabel, errorMessage } from "@/lib/client";
 import { Badge, Empty, Modal, Skeleton, Field } from "@/components/ui";
 import { ApplicationForm } from "@/features/applications/components/application-form";
 import { EventForm } from "@/features/applications/components/event-form";
+import { AskAlfred } from "@/features/applications/components/ask-alfred";
+import {
+  maskCompany,
+  maskPosition,
+  maskPerson,
+  maskEmail,
+  maskInitials,
+  maskSalary,
+  maskText,
+} from "@/lib/stealth";
 export function CaseDetail({
   id,
   data,
@@ -43,6 +56,10 @@ export function CaseDetail({
       | undefined
     >(),
     [deleteOpen, setDeleteOpen] = useState(false),
+    [draftModal, setDraftModal] = useState<{
+      subject: string;
+      body: string;
+    } | null>(null),
     [busy, setBusy] = useState(false);
   const load = useCallback(async () => {
     try {
@@ -104,12 +121,26 @@ export function CaseDetail({
       </div>
     );
   if (!app) return <Skeleton />;
+  const stealth = !!data.user.preference.stealthMode;
   const currency = (amount: number) =>
     new Intl.NumberFormat("en-US", {
       style: "currency",
       currency: app.salaryCurrency,
       maximumFractionDigits: 0,
     }).format(amount);
+  const salaryText =
+    app.salaryMinimum != null || app.salaryMaximum != null
+      ? `${app.salaryMinimum != null ? currency(app.salaryMinimum) : ""}${app.salaryMaximum != null ? ` – ${currency(app.salaryMaximum)}` : ""}`
+      : "";
+  const CASE_TABS = [
+    "Overview",
+    "Job description",
+    "Skills",
+    "Notes",
+    "Contacts",
+    "Timeline",
+    "Ask Alfred",
+  ];
   return (
     <>
       <Link href="/app/cases" className="back-link">
@@ -118,27 +149,18 @@ export function CaseDetail({
       </Link>
       <div className="case-heading">
         <div className="company-avatar large">
-          {app.company
-            .split(" ")
-            .map((w) => w[0])
-            .slice(0, 2)
-            .join("")}
+          {maskInitials(app.company, stealth)}
         </div>
         <div>
-          <div className="eyebrow">{app.company}</div>
-          <h1>{app.position}</h1>
+          <div className="eyebrow">{maskCompany(app.company, stealth)}</div>
+          <h1>{maskPosition(app.position, stealth)}</h1>
           <div className="case-meta">
             <Badge status={app.status} />
             <span>
               <MapPin size={15} />
               {app.location || "Location unspecified"} · {app.workMode}
             </span>
-            <span>
-              {app.salaryMinimum != null ? currency(app.salaryMinimum) : ""}
-              {app.salaryMaximum != null
-                ? ` – ${currency(app.salaryMaximum)}`
-                : ""}
-            </span>
+            <span>{maskSalary(salaryText, stealth)}</span>
           </div>
         </div>
         <button className="button secondary" onClick={() => setEdit(true)}>
@@ -149,14 +171,7 @@ export function CaseDetail({
       <div className="detail-grid">
         <section className="panel detail-main">
           <div className="tabs" role="tablist" aria-label="Case information">
-            {[
-              "Overview",
-              "Job description",
-              "Skills",
-              "Notes",
-              "Contacts",
-              "Timeline",
-            ].map((t) => (
+            {CASE_TABS.map((t) => (
               <button
                 role="tab"
                 id={`tab-${t}`}
@@ -167,17 +182,11 @@ export function CaseDetail({
                 onKeyDown={(e) => {
                   if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
                     e.preventDefault();
-                    const tabs = [
-                      "Overview",
-                      "Job description",
-                      "Skills",
-                      "Notes",
-                      "Contacts",
-                      "Timeline",
-                    ];
                     const next =
-                      tabs[
-                        (tabs.indexOf(t) + (e.key === "ArrowRight" ? 1 : 5)) % 6
+                      CASE_TABS[
+                        (CASE_TABS.indexOf(t) +
+                          (e.key === "ArrowRight" ? 1 : CASE_TABS.length - 1)) %
+                          CASE_TABS.length
                       ];
                     setTab(next);
                     document.getElementById(`tab-${next}`)?.focus();
@@ -273,6 +282,28 @@ export function CaseDetail({
                       <div className="record-actions">
                         <button onClick={() => openEvent("interviews", i)}>
                           Edit / record outcome
+                        </button>
+                        <a
+                          href={`/api/calendar?interviewId=${encodeURIComponent(i.id)}`}
+                          download={`${app.company.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-interview.ics`}
+                          className="text-link"
+                        >
+                          <CalendarPlus size={13} /> Export .ics
+                        </a>
+                        <button
+                          onClick={() =>
+                            setDraftModal(
+                              draftThankYouEmail({
+                                company: app.company,
+                                position: app.position,
+                                interviewer: i.interviewer || undefined,
+                                interviewType: i.type,
+                                userName: data.user.name,
+                              }),
+                            )
+                          }
+                        >
+                          Draft thank-you
                         </button>
                         <button
                           className="danger"
@@ -390,7 +421,7 @@ export function CaseDetail({
                 {app.notes.length ? (
                   app.notes.map((n) => (
                     <article className="detail-record" key={n.id}>
-                      <p className="pre-wrap">{n.body}</p>
+                      <p className="pre-wrap">{maskText(n.body, stealth)}</p>
                       <small>{dateLabel(n.createdAt)}</small>
                       <div className="record-actions">
                         <button onClick={() => openEvent("notes", n)}>
@@ -428,14 +459,21 @@ export function CaseDetail({
                   app.contacts.map((c) => (
                     <article className="detail-record" key={c.id}>
                       <h3>
-                        {c.name} <span className="pill">{c.role}</span>
+                        {maskPerson(c.name, stealth)}{" "}
+                        <span className="pill">{c.role}</span>
                       </h3>
-                      {c.email && (
-                        <a className="text-link" href={`mailto:${c.email}`}>
-                          <Mail size={15} />
-                          {c.email}
-                        </a>
-                      )}
+                      {c.email &&
+                        (stealth ? (
+                          <span className="text-link">
+                            <Mail size={15} />
+                            {maskEmail(c.email, true)}
+                          </span>
+                        ) : (
+                          <a className="text-link" href={`mailto:${c.email}`}>
+                            <Mail size={15} />
+                            {c.email}
+                          </a>
+                        ))}
                       <div className="record-actions">
                         <button onClick={() => openEvent("contacts", c)}>
                           Edit
@@ -456,6 +494,9 @@ export function CaseDetail({
                   />
                 )}
               </>
+            )}
+            {tab === "Ask Alfred" && (
+              <AskAlfred appId={app.id} notify={notify} />
             )}
             {tab === "Timeline" && (
               <>
@@ -517,6 +558,22 @@ export function CaseDetail({
             >
               Add follow-up
             </button>
+            <button
+              className="button secondary full"
+              onClick={() =>
+                setDraftModal(
+                  draftFollowUpEmail({
+                    company: app.company,
+                    position: app.position,
+                    contactName: app.contacts[0]?.name,
+                    userName: data.user.name,
+                    appliedDate: app.dateApplied,
+                  }),
+                )
+              }
+            >
+              Draft follow-up email
+            </button>
           </section>
           <section className="panel">
             <h3>Case management</h3>
@@ -559,6 +616,44 @@ export function CaseDetail({
           onClose={() => setEvent(null)}
           onSaved={saved}
         />
+      )}
+      {draftModal && (
+        <Modal
+          open
+          onClose={() => setDraftModal(null)}
+          title="Email draft (not sent automatically)"
+          description="Copy this template into your email client and personalize the bracketed section."
+        >
+          <div className="form-body draft-card">
+            <Field label="Subject">
+              <input readOnly value={draftModal.subject} />
+            </Field>
+            <Field label="Message body">
+              <textarea readOnly rows={10} value={draftModal.body} />
+            </Field>
+            <div className="form-footer">
+              <button
+                type="button"
+                className="button secondary"
+                onClick={() => setDraftModal(null)}
+              >
+                Close
+              </button>
+              <button
+                type="button"
+                className="button"
+                onClick={async () => {
+                  await navigator.clipboard.writeText(
+                    `Subject: ${draftModal.subject}\n\n${draftModal.body}`,
+                  );
+                  notify("Draft copied to clipboard.");
+                }}
+              >
+                <Copy size={15} /> Copy draft
+              </button>
+            </div>
+          </div>
+        </Modal>
       )}
       <Modal
         open={deleteOpen}

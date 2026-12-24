@@ -3,7 +3,7 @@ import { caseHealth } from "@/lib/case-health";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { applicationSchema } from "@/schemas/forms";
-import { likelyDuplicate } from "@/lib/duplicates";
+import { likelyDuplicate, normalize } from "@/lib/duplicates";
 import { db } from "@/server/db";
 import { APIError } from "@/server/errors";
 import {
@@ -20,8 +20,17 @@ export async function saveApplication(
   const status = await db.status.findUnique({ where: { id: data.statusId } });
   if (!status) throw new APIError(422, "Unknown status.");
   if (!id && !data.allowDuplicate) {
+    // Narrow candidates with a lightweight projection before comparing descriptions.
     const existing = await db.application.findMany({
-      where: { userId },
+      where: {
+        userId,
+        OR: [
+          { company: { equals: data.company, mode: "insensitive" } },
+          ...(data.jobPostingURL
+            ? [{ jobPostingURL: { equals: data.jobPostingURL } }]
+            : []),
+        ],
+      },
       select: {
         id: true,
         company: true,
@@ -33,7 +42,43 @@ export async function saveApplication(
         source: true,
       },
     });
-    const duplicates = existing.filter((a) => likelyDuplicate(data, a));
+    let candidates = existing;
+    if (!candidates.length) {
+      const lightweight = await db.application.findMany({
+        where: { userId },
+        select: {
+          id: true,
+          company: true,
+          position: true,
+          jobPostingURL: true,
+          createdAt: true,
+          status: true,
+          source: true,
+        },
+      });
+      const targetCompany = normalize(data.company);
+      const sameCompanyIds = lightweight
+        .filter((a) => normalize(a.company) === targetCompany)
+        .map((a) => a.id);
+      if (sameCompanyIds.length) {
+        candidates = await db.application.findMany({
+          where: { userId, id: { in: sameCompanyIds } },
+          select: {
+            id: true,
+            company: true,
+            position: true,
+            jobPostingURL: true,
+            jobDescription: true,
+            createdAt: true,
+            status: true,
+            source: true,
+          },
+        });
+      } else {
+        candidates = lightweight.map((a) => ({ ...a, jobDescription: "" }));
+      }
+    }
+    const duplicates = candidates.filter((a) => likelyDuplicate(data, a));
     if (duplicates.length)
       throw new APIError(
         409,
@@ -90,25 +135,28 @@ export async function saveApplication(
         data: { applicationId: app.id, message: "Case information updated" },
       });
     await tx.applicationSkill.deleteMany({ where: { applicationId: app.id } });
+    const requiredSet = new Set(requiredSkills.map((s) => canonicalSkill(s)));
     const skillNames = [
       ...new Set(
         [...requiredSkills, ...preferredSkills].map((s) => canonicalSkill(s)),
       ),
     ];
-    for (const name of skillNames) {
-      const skill = await tx.skill.upsert({
-        where: { name },
-        create: { name },
-        update: {},
+    if (skillNames.length) {
+      await tx.skill.createMany({
+        data: skillNames.map((name) => ({ name })),
+        skipDuplicates: true,
       });
-      await tx.applicationSkill.create({
-        data: {
+      const skillRows = await tx.skill.findMany({
+        where: { name: { in: skillNames } },
+        select: { id: true, name: true },
+      });
+      await tx.applicationSkill.createMany({
+        data: skillRows.map((skill) => ({
           applicationId: app.id,
           skillId: skill.id,
-          preferred: !requiredSkills
-            .map((s) => canonicalSkill(s))
-            .includes(name),
-        },
+          preferred: !requiredSet.has(skill.name),
+        })),
+        skipDuplicates: true,
       });
     }
     if (notes) {
@@ -179,22 +227,10 @@ export async function changeStatus(
     });
   });
 }
-export async function listApplications(
+function buildApplicationWhere(
   userId: string,
   params: URLSearchParams,
-) {
-  const page = z.coerce
-    .number()
-    .int()
-    .min(1)
-    .max(100000)
-    .parse(params.get("page") || 1);
-  const pageSize = z.coerce
-    .number()
-    .int()
-    .min(1)
-    .max(100)
-    .parse(params.get("pageSize") || 20);
+): Prisma.ApplicationWhereInput {
   const q = (params.get("q") || "").slice(0, 200);
   const where: Prisma.ApplicationWhereInput = {
     userId,
@@ -241,6 +277,12 @@ export async function listApplications(
     "source",
   ])
     if (params.get(field)) Object.assign(where, { [field]: params.get(field) });
+  const category = params.get("category");
+  if (category === "interview") {
+    where.status = { category: { in: ["interview", "final"] } };
+  } else if (category) {
+    where.status = { category };
+  }
   if (params.get("from") || params.get("to")) {
     const from = params.get("from") ? new Date(params.get("from")!) : undefined,
       to = params.get("to")
@@ -250,8 +292,98 @@ export async function listApplications(
       throw new APIError(422, "Invalid date filter");
     where.dateApplied = { gte: from, lte: to };
   }
+  return where;
+}
+
+export async function listBoardApplications(
+  userId: string,
+  params: URLSearchParams,
+) {
+  const where = buildApplicationWhere(userId, params);
+  const apps = await db.application.findMany({
+    where,
+    select: {
+      id: true,
+      company: true,
+      position: true,
+      statusId: true,
+      status: true,
+      location: true,
+      workMode: true,
+      employmentType: true,
+      salaryMinimum: true,
+      salaryMaximum: true,
+      salaryCurrency: true,
+      dateApplied: true,
+      updatedAt: true,
+      archivedAt: true,
+      interviews: { select: { startsAt: true, outcome: true } },
+      history: { select: { toStatus: true } },
+    },
+    orderBy: { updatedAt: "desc" },
+    take: 500,
+  });
+  const [profile, pending] = await Promise.all([
+    db.searchProfile.findUnique({ where: { userId } }),
+    apps.length
+      ? db.emailMessageMetadata.findMany({
+          where: {
+            userId,
+            applicationId: { in: apps.map((a) => a.id) },
+            actions: { some: { decision: "pending" } },
+          },
+          distinct: ["applicationId"],
+          select: { applicationId: true },
+        })
+      : Promise.resolve([]),
+  ]);
+  const pendingIds = new Set(
+    pending.map((m) => m.applicationId).filter((v): v is string => !!v),
+  );
+  return {
+    items: apps.map(({ interviews, history, ...app }) => ({
+      ...app,
+      health: caseHealth(
+        {
+          statusId: app.statusId,
+          dateApplied: app.dateApplied,
+          interviews,
+          history,
+        },
+        profile?.staleDays || 21,
+        pendingIds.has(app.id),
+      ),
+    })),
+    total: apps.length,
+  };
+}
+
+export async function listApplications(
+  userId: string,
+  params: URLSearchParams,
+) {
+  const page = z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(100000)
+    .parse(params.get("page") || 1);
+  const pageSize = z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(100)
+    .parse(params.get("pageSize") || 20);
+  const where = buildApplicationWhere(userId, params);
   const sort = z
-    .enum(["company", "position", "createdAt", "dateApplied", "updatedAt"])
+    .enum([
+      "company",
+      "position",
+      "createdAt",
+      "dateApplied",
+      "updatedAt",
+      "salaryMaximum",
+    ])
     .parse(params.get("sort") || "createdAt");
   const direction = z
     .enum(["asc", "desc"])
@@ -269,18 +401,22 @@ export async function listApplications(
   const [profile, pending] = await Promise.all([
     db.searchProfile.findUnique({ where: { userId } }),
     db.emailMessageMetadata.findMany({
-      where: { userId, actions: { some: { decision: "pending" } } },
+      where: {
+        userId,
+        applicationId: { in: items.map((a) => a.id) },
+        actions: { some: { decision: "pending" } },
+      },
+      distinct: ["applicationId"],
       select: { applicationId: true },
     }),
   ]);
+  const pendingIds = new Set(
+    pending.map((m) => m.applicationId).filter((v): v is string => !!v),
+  );
   return {
     items: items.map((a) => ({
       ...a,
-      health: caseHealth(
-        a,
-        profile?.staleDays || 21,
-        pending.some((m) => m.applicationId === a.id),
-      ),
+      health: caseHealth(a, profile?.staleDays || 21, pendingIds.has(a.id)),
     })),
     total,
     page,

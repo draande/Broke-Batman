@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 320" preserveAspectRatio="xMidYMax slice" role="img" aria-labelledby="title">
+  <title id="title">Gotham Art Deco stepped skyline and searchlight</title>
+  <defs>
+    <linearGradient id="skyBeam" x1="18%" y1="100%" x2="72%" y2="0%">
+      <stop offset="0%" stop-color="#E4BA58" stop-opacity="0.22"/>
+      <stop offset="65%" stop-color="#E4BA58" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#E4BA58" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="signalHalo" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#E4BA58" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#E4BA58" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <polygon points="240,320 960,0 1240,0 320,320" fill="url(#skyBeam)"/>
+  <circle cx="1090" cy="82" r="95" fill="url(#signalHalo)"/>
+  <circle cx="1090" cy="82" r="46" fill="#E4BA58" fill-opacity="0.24" stroke="#E4BA58" stroke-opacity="0.38" stroke-width="1"/>
+  <g transform="translate(1058 62) scale(1)">
+    <path d="M2 9L14 14L20 11L25 2L29 9L32 7L35 9L39 2L44 11L50 14L62 9L55 24L45 25L39 30L34 28L32 39L30 28L25 30L19 25L9 24Z" fill="#101318" fill-opacity="0.88"/>
+    <path d="M30.4 13.5H33.6L32.8 17.2L34.3 25.5L32 29.8L29.7 25.5L31.2 17.2Z" fill="#E4BA58" fill-opacity="0.72"/>
+  </g>
+  <path d="M0 320V215H42V188H76V210H108V148H126V128H146V102H154V128H174V148H192V200H232V165H254V140H278V165H300V226H350V172H374V152H412V172H438V232H492V138H512V104H528V78H536V48H542V78H550V104H566V138H586V214H646V180H682V162H722V180H758V236H820V162H854V136H882V110H898V136H926V162H960V224H1018V176H1054V198H1104V146H1134V116H1154V92H1164V116H1184V146H1214V212H1276V172H1312V194H1364V156H1400V182H1440V320Z" fill="#141820" stroke="#E4BA58" stroke-opacity="0.16" stroke-width="1"/>
+  <path d="M0 320V248H68V232H118V248H210V222H262V244H332V226H394V250H468V212H528V238H612V222H690V254H782V214H860V242H948V224H1038V252H1126V218H1208V244H1296V228H1376V250H1440V320Z" fill="#0B0D11"/>
+  <g fill="#E4BA58" fill-opacity="0.58">
+    <rect x="132" y="160" width="4" height="7"/><rect x="144" y="160" width="4" height="7"/><rect x="156" y="176" width="4" height="7"/><rect x="132" y="188" width="4" height="7"/>
+    <rect x="256" y="178" width="4" height="6"/><rect x="268" y="178" width="4" height="6"/><rect x="268" y="194" width="4" height="6"/>
+    <rect x="518" y="148" width="4" height="8"/><rect x="530" y="148" width="4" height="8"/><rect x="542" y="148" width="4" height="8"/><rect x="530" y="168" width="4" height="8"/><rect x="542" y="188" width="4" height="8"/><rect x="518" y="204" width="4" height="8"/>
+    <rect x="866" y="172" width="4" height="7"/><rect x="878" y="172" width="4" height="7"/><rect x="890" y="188" width="4" height="7"/><rect x="878" y="204" width="4" height="7"/>
+    <rect x="1142" y="158" width="4" height="8"/><rect x="1154" y="158" width="4" height="8"/><rect x="1166" y="158" width="4" height="8"/><rect x="1154" y="178" width="4" height="8"/><rect x="1166" y="198" width="4" height="8"/>
+    <rect x="1376" y="196" width="4" height="6"/><rect x="1388" y="196" width="4" height="6"/>
+  </g>
+</svg>

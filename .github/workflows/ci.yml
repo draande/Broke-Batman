@@ -27,6 +27,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run db:generate && npm run db:migrate
+      - run: npm run format:check
       - run: npm run typecheck && npm run lint && npm test && npm run build
       - run: npm run docs:check
       - run: npx playwright install --with-deps chromium

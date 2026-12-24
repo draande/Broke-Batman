@@ -102,6 +102,11 @@ export function ApplicationForm({
     [mode, setMode] = useState("text"),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
+    [extractionInfo, setExtractionInfo] = useState<{
+      method: string;
+      extractedFields: string[];
+      missingFields: string[];
+    } | null>(null),
     [warnings, setWarnings] = useState<string[]>([]),
     [duplicates, setDuplicates] = useState<
       {
@@ -134,6 +139,35 @@ export function ApplicationForm({
             ]),
         ),
       }));
+      const trackKeys = [
+        "company",
+        "position",
+        "location",
+        "workMode",
+        "employmentType",
+        "salaryMinimum",
+        "salaryMaximum",
+        "requiredSkills",
+        "preferredSkills",
+        "experienceRequirements",
+        "datePosted",
+        "applicationDeadline",
+      ];
+      const hasValue = (v: unknown) =>
+        Array.isArray(v)
+          ? v.length > 0
+          : v !== null && v !== undefined && v !== "";
+      setExtractionInfo({
+        method: String(result.data.extractionMethod || "Text heuristics"),
+        extractedFields: trackKeys.filter((k) => hasValue(result.data[k])),
+        missingFields: [
+          "company",
+          "position",
+          "location",
+          "workMode",
+          "employmentType",
+        ].filter((k) => !hasValue(result.data[k])),
+      });
       setWarnings(result.warnings);
       setStep("manual");
     } catch (e) {
@@ -289,6 +323,25 @@ export function ApplicationForm({
           }}
           className="form-body"
         >
+          {extractionInfo && (
+            <div className="notice extraction-summary">
+              <strong>
+                Extracted {extractionInfo.extractedFields.length} fields via{" "}
+                {extractionInfo.method}
+              </strong>
+              <small className="muted">
+                Found:{" "}
+                {extractionInfo.extractedFields.length
+                  ? extractionInfo.extractedFields
+                      .map((f) => f.replace(/([A-Z])/g, " $1").toLowerCase())
+                      .join(", ")
+                  : "none"}
+                {extractionInfo.missingFields.length
+                  ? ` · Missing: ${extractionInfo.missingFields.join(", ")}`
+                  : ""}
+              </small>
+            </div>
+          )}
           {!!warnings.length && (
             <div className="notice">
               Review the extracted fields.
