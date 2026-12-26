@@ -2,85 +2,162 @@
 
 # Broke Batman
 
-**Broke Batman** keeps applications, interviews, recruiter emails, and follow-ups in one place. The presentation is a joke. The PostgreSQL transactions, OAuth integration, and hiring analytics are actual engineering.
+> Gotham isn't paying the bills.
 
-I wanted a project with more interesting problems than another CRUD dashboard: messy input, uncertain matches, outside services, and automation that needs to know when to stop.
+**Live app:** [broke-batman.vercel.app](https://broke-batman.vercel.app) · **Interactive demo:** [broke-batman.vercel.app/demo](https://broke-batman.vercel.app/demo) (no account or Gmail required) · **Walkthrough:** [Technical Walkthrough](docs/TECHNICAL_WALKTHROUGH.md) · **Build log:** [Development Process](docs/DEVELOPMENT.md)
 
-## Screenshots
+The Batmobile needs gas. Wayne Manor has property taxes. Alfred would like to see a stable income.
 
-**Mission control**
+**Broke Batman** is a full-stack job search command center that tracks applications, interviews, follow-ups, recruiter emails, and hiring analytics in one PostgreSQL-backed workspace. The presentation is a joke. The PostgreSQL transactions, OAuth integration, SSRF defenses, and hiring analytics are actual engineering.
 
-![Dashboard with application metrics and upcoming missions](docs/screenshots/dashboard.png)
+I built it to work on harder problems than a standard CRUD tracker: messy external HTML, uncertain email matching, race conditions in background jobs and user approvals, honest metric denominators, and automation that knows when to stop and ask a human.
+
+## Try the live demo
+
+Open **[broke-batman.vercel.app/demo](https://broke-batman.vercel.app/demo)** and click **Launch live demo**.
+
+- Creates a fresh, **isolated private workspace** per visitor with its own random identity and session cookie.
+- Prepopulated with **24 fictional DC-inspired applications**, interviews, contacts, notes, skills profile, and **5 fictional Bat-Inbox emails** (8 pending suggestions ready for case linking and review).
+- No account registration, no credit card, and no connection to your personal Gmail.
+
+## Visual overview
+
+**Mission Control**
+
+![Mission Control dashboard with metrics, briefing, and upcoming missions](docs/screenshots/dashboard.png)
 
 <details>
-<summary>Cases, case details, Bat-Inbox, and Batcomputer Intelligence</summary>
+<summary>More views: Cases, Case Detail, Kanban, Bat-Inbox, Skills, and Analytics</summary>
 
 ![Searchable applications table](docs/screenshots/cases.png)
-![Application details and case history](docs/screenshots/case-detail.png)
-![Bat-Inbox with evidence and actions awaiting approval](docs/screenshots/bat-inbox.png)
+![Application detail view with history and actions](docs/screenshots/case-detail.png)
+![Kanban pipeline board](docs/screenshots/kanban.png)
+![Bat-Inbox with evidence and pending suggestions](docs/screenshots/bat-inbox.png)
+![Bat-Inbox in daylight theme](docs/screenshots/bat-inbox-daylight.png)
+![Bat-Inbox mobile layout at 390px](docs/screenshots/bat-inbox-mobile.png)
+![Skills profile and demand gap view](docs/screenshots/skills-profile.png)
 ![Hiring analytics and historical funnel](docs/screenshots/intelligence-expanded.png)
 
 </details>
 
-## What it does
+## Core features
 
-- **Mission Control & Gotham Briefing:** stepped Art Deco skyline strip, deterministic single-priority next-action briefing, and a live clickable Bat-Signal queue reusing existing notifications.
-- **Utility Belt (Themes & Modes):** four per-user themes — **Batcave**, **Wayne Manor**, **Gotham Noir**, and **Beyond** — plus independent toggles for **Detective Vision** (evidence tags), **Stealth Mode** (display masking for screen sharing), **Alfred's Commentary**, and **Cinematic Effects**.
-- **Cases:** searchable, URL-persisted filtered tables and Kanban with presets, inline status updates, salary formatting, quick **Case Dossier Drawer**, **14-day Applied reminder**, duplicate warnings, archive/restore, and bulk actions.
-- **Ask Alfred:** four local-first case actions (**Brief me**, **Find gaps**, **Tailor a bullet**, **Read the signal**) with explicit consent before any optional external AI call. Zero auto-send and never invents credentials or metrics.
-- **Job postings:** paste text or fetch a public job URL; review extracted requirements, salary, and skills before saving. Local parsing works without an AI key; optional AI provider supports OpenAI-compatible, Anthropic, and Gemini endpoints.
-- **Bat-Inbox:** Gmail read-only OAuth, queued incremental sync, natural-date and ATS-aware classification/matching, keyboard triage (`J`/`K`/`A`/`D`), explicit `From → To` approval preview, and overlap/timezone-safe interview confirmation. A fictional inbox exercises the same ingestion pipeline.
-- **Missions & Calendar:** interviews, deadlines, and follow-ups with list/month calendar views, timezone-aware display, `.ics` calendar export, completion controls, and copyable follow-up/thank-you drafts.
-- **Batcomputer Intelligence:** historical funnel (consistent submitted-case denominators), positive response rate, median/average response times, source conversion, weekly comparisons, company signals, activity, and streaks.
-- **Skills:** single-source 80+ term taxonomy with normalized aliases, proficiency profile, required/preferred skills, and an explained match score. It does not predict hiring outcomes.
-- **Everyday controls:** visibility-aware notifications, multi-entity Ctrl/Cmd+K search (cases, contacts, emails), CSV preview/import/export, JSON backup, manual email retention pruning, and persistent dark/daylight themes with zero flash.
+- **Mission Control & Gotham Briefing:** Art Deco skyline strip, deterministic single-priority next-action briefing, and a clickable Bat-Signal notification queue.
+- **Cases & Kanban:** URL-persisted search, filters, presets, inline status updates, formatted salary ranges, duplicate warnings, Case Dossier Drawer, 14-day continuous Applied follow-up rule, archive/restore, and bulk actions.
+- **Job posting extraction:** Paste raw text or fetch a public posting URL (`schema.org/JobPosting` JSON-LD + text heuristics). Works locally with no AI key; supports optional OpenAI-compatible, Anthropic, and Gemini endpoints.
+- **Bat-Inbox (Human-in-the-loop email review):** Gmail read-only OAuth or fictional inbox demo, deterministic classification, ATS-aware matching, visible confidence scores and reasons, `J`/`K`/`A`/`D` keyboard triage, `From -> To` approval previews, and timezone-safe interview confirmation with overlap warnings.
+- **Ask Alfred:** Four local-first case actions (**Brief me**, **Find gaps**, **Tailor a bullet**, **Read the signal**) with explicit consent required before any optional external AI call. Never sends emails automatically.
+- **Missions & Calendar:** Upcoming interviews, deadlines, and follow-ups with list/month views, `.ics` calendar export, and copyable follow-up/thank-you drafts.
+- **Batcomputer Intelligence:** Historical funnel with consistent submitted-case denominators, total and positive response rates, median and mean response days, source conversion, weekly comparisons, company signals, and offer comparison.
+- **Skills engine:** Single-source 88-term taxonomy with aliases across 7 categories, proficiency profile, demand vs. gap breakdown, and explained match scores (descriptive, not hiring predictions).
+- **Utility Belt:** Four per-user themes (**Batcave**, **Wayne Manor**, **Gotham Noir**, **Beyond**) plus independent toggles for **Detective Vision**, **Stealth Mode** (display-only masking for screen sharing), **Alfred's Commentary**, and **Cinematic Effects**.
 
-## The fun stuff
+## Technology stack
 
-Cases at Wayne Enterprises, LexCorp, and the Daily Planet. A tiny Wayne Manor footer. A familiar ten-key sequence that says “I'm Batman.” Alfred recommends sunlight after a seven-day streak.
+| Layer             | Technologies                                                                                          |
+| ----------------- | ----------------------------------------------------------------------------------------------------- |
+| Frontend          | Next.js 16 (App Router), React 19, TypeScript, Recharts, Lucide, Radix Dialog                         |
+| Backend           | Next.js route handlers, Zod validation, Cheerio, Undici, `ipaddr.js`, `csv-parse`/`csv-stringify`     |
+| Data              | PostgreSQL 17, Prisma ORM (checked-in SQL migrations)                                                 |
+| Auth & Crypto     | `jose` (HS256 revocable JWT sessions), `bcryptjs`, Node `crypto` (AES-256-GCM token vault, S256 PKCE) |
+| Testing & Tooling | Vitest (unit + PostgreSQL integration), Playwright (Chromium E2E), ESLint, Prettier, GitHub Actions   |
+| Hosting           | Vercel Hobby (`$0/mo`) + Neon Postgres 17 Free (`$0/mo`); Docker Compose included for self-hosting    |
 
-The original geometric bat-and-tie mark, Bat-Signal, and skyline SVGs live in `public/brand/` and share geometry with the app, favicon, and social preview. The controls still say what they do.
-
-## Architecture
+## System architecture
 
 ```mermaid
 flowchart LR
-  Browser[React feature screens] --> API[Next.js route handlers]
-  API --> Services[Validation and services]
-  Services --> Prisma[Prisma / PostgreSQL]
-  Gmail[Gmail read-only API] --> Worker[Leased sync worker]
-  Worker --> Suggestions[Classify / match / propose]
-  Suggestions --> Prisma
-  Browser --> Approval[User review]
-  Approval --> API
+  Browser[React feature screens] -->|Same-origin HTTPS + cookie| API[Next.js API dispatchers]
+  API --> Auth[Origin + Session + Zod]
+  Auth --> Services[Domain services & transactions]
+  Services --> DB[(PostgreSQL 17)]
+  Gmail[Gmail read-only API] --> Worker[Leased sync job]
+  Worker -->|Inline on Vercel or Node worker| Ingest[Classify / match / propose]
+  Ingest --> DB
+  Browser -->|Explicit approve / dismiss| API
 ```
 
-One Next.js application and one optional mail worker share PostgreSQL. No separate queue infrastructure. [Architecture](docs/ARCHITECTURE.md), [database](docs/DATABASE.md), and [email pipeline](docs/EMAIL_INTELLIGENCE.md) explain the boundaries and tradeoffs.
+One Next.js application and one optional Node mail worker (`scripts/mail-worker.ts`) share PostgreSQL with no separate Redis/broker dependency. On serverless Vercel, `INLINE_MAIL_SYNC=true` executes the same `runSyncJob()` function inline for demo and manual syncs. See [Architecture](docs/ARCHITECTURE.md) and [Technical Walkthrough](docs/TECHNICAL_WALKTHROUGH.md).
 
-**Stack:** Next.js 16 App Router, React 19, TypeScript, Prisma, PostgreSQL, Zod, jose, bcrypt, Radix Dialog, Recharts, Lucide, Cheerio, Undici, Vitest, and Playwright.
+## Engineering highlights
 
-## Project structure
+- **No silent automation on uncertain matches:** Email ingestion creates `SuggestedAction` rows (`decision = "pending"`). Approval runs inside a transaction using an atomic conditional `updateMany` so concurrent clicks or tabs cannot double-apply a status or create duplicate interviews.
+- **Disconnect vs. ingestion race prevention:** `ingestMail()` locks the user's `EmailConnection` row with `SELECT ... FOR UPDATE`, ensuring an in-flight sync cannot recreate deleted metadata after a user disconnects or purges inbox data.
+- **SSRF-hardened job fetching:** Rejects embedded credentials, nonstandard ports, internal hostnames, and non-unicast IPs via `ipaddr.js`; validates every redirect (max 3); pins the resolved DNS record inside an Undici `Agent` callback to prevent DNS rebinding; caps responses at 2 MB and 12s.
+- **ATS-aware email matching:** Excludes shared ATS sender domains (`greenhouse.io`, `lever.co`, `ashbyhq.com`, `myworkdayjobs.com`, etc.) so unrelated companies never cross-match on sender domain, strips HTML via Cheerio before text extraction, and parses natural recruiter date/time phrases into explicit IANA timezones.
+- **Honest hiring analytics:** Funnel stages inspect `ApplicationStatusHistory` rather than snapshots, filter every stage by `dateApplied`, report `positiveResponseRate` alongside total response rate, and include `medianResponseDays` so outliers do not distort small samples.
+- **Batched queries and lean projections:** Batched skill upserts inside `saveApplication()`, narrowed duplicate detection before reading full job descriptions, dedicated `listBoardApplications()` projection for Kanban, incremental Gmail `after:<unix>` sync cursors, and batched demo workspace seeding.
 
-```text
-src/app/                 Routes, metadata, and global styles
-src/features/            Applications, inbox, and intelligence screens
-src/components/          Shared controls, layout, and smaller screens
-src/server/http/         Authenticated API dispatch
-src/server/services/     Application and suggestion workflows
-src/server/repositories/ Owner-scoped application queries
-src/server/integrations/ Gmail, token encryption, and job fetching
-src/server/jobs/         Gmail queue leasing and retries
-src/server/demo/         Fictional seed data and mail fixtures
-src/lib/                 Pure analytics, matching, and client helpers
-src/schemas/, types/     Validation boundaries and shared domain types
-prisma/                  Schema, migrations, and seed
-tests/                   Unit, PostgreSQL integration, and browser tests
-docs/, scripts/, public/ Technical notes, tooling, and original assets
+## Database design
+
+PostgreSQL stores 22 Prisma models across 3 checked-in migrations (`prisma/migrations/`):
+
+| Group                  | Models                                                                                    |
+| ---------------------- | ----------------------------------------------------------------------------------------- |
+| Identity               | `User`, `Session`, `UserPreference`                                                       |
+| Cases                  | `Application`, `Status`, `ApplicationStatusHistory`                                       |
+| Case records           | `Interview`, `FollowUp`, `Contact`, `Note`, `Activity`                                    |
+| Skills                 | `Skill`, `ApplicationSkill`, `UserSkill`, `SearchProfile`                                 |
+| Email                  | `EmailConnection`, `OAuthAttempt`, `SyncState`, `EmailMessageMetadata`, `SuggestedAction` |
+| Notifications & limits | `Notification`, `RateLimit`                                                               |
+
+Row-level security is not enabled; isolation is enforced server-side on every query via `userId` and verified by multi-user integration and E2E tests. See [Database](docs/DATABASE.md) for invariants, indexes, and cascade rules.
+
+## Gmail integration and email pipeline
+
+```mermaid
+flowchart TD
+  G[Gmail read-only API or demo fixtures] --> R[MIME decode + Cheerio HTML strip]
+  R --> C[Deterministic 10-category classifier]
+  C --> M[ATS-aware matching + confidence + reasons]
+  M --> P[Metadata <= 240-char excerpt + pending actions]
+  P --> U[User links case / confirms timezone]
+  U --> T[Transactional approve or dismiss]
+  T --> H[Case update + audit Activity]
 ```
 
-## Run it locally
+- Requests only [`gmail.readonly`](https://developers.google.com/workspace/gmail/api/auth/scopes) with single-use owner-bound `state`, S256 PKCE, and AES-256-GCM token encryption using an independent `GMAIL_TOKEN_KEY`.
+- Processes full email bodies transiently in memory; persists only metadata, a maximum 240-character excerpt, classification, matching reasons, and proposed actions. Email content is never sent to any AI extraction provider.
+- Live Google consent and mailbox access require owner-supplied OAuth credentials and remain unverified live; mocked provider exchanges, OAuth/PKCE flows, leases, retries, and approval races are covered by automated tests. See [Email Intelligence](docs/EMAIL_INTELLIGENCE.md).
 
-Requires **Node 22.12+**, npm, and PostgreSQL. The lockfile is checked in.
+## Authentication and security
+
+- Passwords hashed with `bcryptjs` (cost 12, 72 UTF-8 byte limit).
+- Signed HS256 JWT cookies (`HttpOnly`, `SameSite=Lax`, `Secure` in production) backed by revocable 7-day `Session` records in PostgreSQL; logout deletes the session immediately.
+- `Origin` validation against `APP_URL` on all state-changing routes; streamed 1 MB JSON body limit; Zod boundary validation.
+- Atomic PostgreSQL `RateLimit` table using `INSERT ... ON CONFLICT DO UPDATE` across auth, public demo creation, extraction, and Gmail actions.
+- Security headers (`X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy`, `Content-Security-Policy`).
+- See [Security](docs/SECURITY.md) for protections, non-goals, and known limits (no password reset, MFA, or email verification; CSP currently permits `'unsafe-inline'`).
+
+## Testing and CI/CD
+
+```sh
+npm run format:check
+npm run typecheck
+npm run lint
+npm run test:unit
+npm run test:integration
+npm run build
+npm run docs:check
+npx playwright install chromium
+npm run test:e2e
+```
+
+GitHub Actions (`.github/workflows/ci.yml`) provisions PostgreSQL 17, runs `db:generate` and `db:migrate`, checks formatting/types/lint/docs, runs all **57 Vitest tests** (46 unit, 11 PostgreSQL integration), builds the production app, and executes **4 Playwright Chromium suites** against the production server plus a demo-only worker (`scripts/e2e-server.mjs`). See [Verification](docs/verification.md).
+
+## Deployment
+
+Production runs on **Vercel Hobby (`$0/mo`) + Neon Postgres 17 Free (`$0/mo`)**:
+
+- `vercel.json` runs `npm run vercel-build` (`prisma generate && prisma migrate deploy && next build --webpack`) using Neon's direct (unpooled) connection string.
+- `INLINE_MAIL_SYNC=true` handles demo and manual syncs inline with no separate worker service.
+- `DEMO_ENABLED=true` enables isolated public demo workspaces on `/demo`.
+- `GET /api/health` runs `SELECT 1` against Neon and returns `{"status":"ok"}`.
+- Self-hosted Docker Compose (`Dockerfile`, `compose.yaml`) includes `db`, `web`, and `worker` services with health checks (unexecuted locally because Docker is not installed on the development machine). See [Deploy Free on Vercel + Neon](docs/VERCEL.md).
+
+## Local development
+
+Requires **Node 22.12+**, npm, and PostgreSQL.
 
 ```sh
 git clone https://github.com/draande/Broke-Batman.git
@@ -88,19 +165,19 @@ cd Broke-Batman
 npm ci
 ```
 
-Copy `.env.example` to `.env` (`Copy-Item .env.example .env` in PowerShell; `cp .env.example .env` in a Unix shell). Generate a secret and put it in `SESSION_SECRET`:
+Copy `.env.example` to `.env` (`Copy-Item .env.example .env` in PowerShell; `cp .env.example .env` in a Unix shell), generate a secret, and set `SESSION_SECRET`:
 
 ```sh
 node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
 ```
 
-Start the development database in another terminal, or point `DATABASE_URL` at your own PostgreSQL:
+Start the local development PostgreSQL instance (or point `DATABASE_URL` at your own database):
 
 ```sh
 npm run db:local
 ```
 
-Then:
+In a second terminal:
 
 ```sh
 npm run db:generate
@@ -108,50 +185,35 @@ npm run db:migrate
 npm run dev
 ```
 
-Open [localhost:3000](http://localhost:3000). Register an account or choose **Open a private demo workspace** on the login page. The local database is persistent; restarting the app does not erase it.
+Open [localhost:3000](http://localhost:3000), register an account, or launch the isolated sandbox at [localhost:3000/demo](http://localhost:3000/demo).
 
 <details>
-<summary>Optional seed, production build, and Docker</summary>
+<summary>Environment variables and optional seeded login</summary>
 
-Set a unique `DEMO_PASSWORD` in `.env`, then `npm run db:seed` creates `bruce@demo.example` with fictional cases. It preserves existing cases. `db:reset` is destructive and is not part of normal setup.
-
-For production: set the public `APP_URL` before `npm run build` so static social metadata uses the right origin, then `npm start`. Set `DEMO_ENABLED=true` only if you want public demo workspace creation. A public deployment needs HTTPS and its own secrets/database.
-
-`docker compose up -d db` runs PostgreSQL from [compose.yaml](compose.yaml). The `web` and `worker` services build `Dockerfile` with database/HTTP health checks. For free **\$0/month** cloud hosting, see [Deploy Free on Vercel + Neon](docs/VERCEL.md). Docker packaging has not been executed in the current local environment.
+| Variable                                                                              | Purpose                                                                                             |
+| ------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`, `SESSION_SECRET`, `APP_URL`                                           | Core runtime; `SESSION_SECRET` must be at least 32 characters                                       |
+| `DEMO_ENABLED`, `DEMO_PASSWORD`                                                       | Toggle public `/demo` in production; password for optional `npm run db:seed` (`bruce@demo.example`) |
+| `INLINE_MAIL_SYNC`                                                                    | Set `true` on serverless hosts to run sync inline without `scripts/mail-worker.ts`                  |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GMAIL_TOKEN_KEY`                         | Optional live Gmail OAuth (`GMAIL_TOKEN_KEY` is an independent 32-byte hex key)                     |
+| `EXTRACTION_PROVIDER`, `EXTRACTION_API_URL`, `EXTRACTION_API_KEY`, `EXTRACTION_MODEL` | Optional AI posting extraction (`openai`, `anthropic`, or `gemini`)                                 |
 
 </details>
 
-## Environment and demo inbox
+## Documentation
 
-| Variables                                                      | Needed for                                              |
-| -------------------------------------------------------------- | ------------------------------------------------------- |
-| `DATABASE_URL`, `SESSION_SECRET`, `APP_URL`                    | Core app; secret must be at least 32 characters         |
-| `DEMO_ENABLED`, `DEMO_PASSWORD`                                | Production demo opt-in; optional seeded login           |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GMAIL_TOKEN_KEY`  | Real Gmail only; independent 32-byte hex encryption key |
-| `EXTRACTION_API_URL`, `EXTRACTION_API_KEY`, `EXTRACTION_MODEL` | Optional job-posting extraction provider                |
+- [Technical Walkthrough](docs/TECHNICAL_WALKTHROUGH.md) — deep dive into OAuth, email matching, concurrency, SSRF protection, analytics, and testing
+- [Development Process](docs/DEVELOPMENT.md) — commit-backed evolution, schema history, tradeoffs, and lessons learned
+- [Architecture](docs/ARCHITECTURE.md) — system boundaries and module responsibilities
+- [Database](docs/DATABASE.md) — models, invariants, indexes, and operational commands
+- [Email Intelligence](docs/EMAIL_INTELLIGENCE.md) — Gmail setup, classification rules, retries, and privacy details
+- [Security](docs/SECURITY.md) — controls, limitations, and deployment checklist
+- [Deploy Free on Vercel + Neon](docs/VERCEL.md) — zero-cost production deployment guide
+- [Verification](docs/verification.md) — verified checks and remaining limits
+- [Contributing](docs/CONTRIBUTING.md) — workflow and PR checklist
 
-No Google credentials are needed for the fictional inbox. Start `npm run mail:worker -- --demo-only`, then open **Preferences → Batcomputer Integrations → Try fictional inbox demo**. Review suggestions in Bat-Inbox. Connecting does not automatically change case status.
+## Disclaimer and license
 
-For real Gmail setup, scopes, privacy, and worker operation, see [Email Intelligence](docs/EMAIL_INTELLIGENCE.md). Actual Google consent and mailbox access require your own credentials and have not been verified live.
+An independent portfolio project inspired by Batman/DC themes. Not affiliated with or endorsed by DC Comics or Warner Bros. Original geometric SVG assets live in `public/brand/`; seed companies and demo inbox messages are fictional examples.
 
-## Testing
-
-```sh
-npm run typecheck
-npm run lint
-npm run test:unit
-npm run test:integration
-npm run build
-npx playwright install chromium
-npm run test:e2e
-```
-
-Integration tests need migrated PostgreSQL and create disposable test users. `npm test` runs unit tests, with database tests enabled by `RUN_DB_TESTS=true`. Browser tests start the app and a **demo-only** worker; when reusing a running app, start that worker yourself. CI tests the production build. `npm run screenshots` refreshes the intentional README gallery against a running app and demo worker.
-
-See [verification](docs/verification.md) for results and limits, and [contributing](docs/CONTRIBUTING.md) for the practical workflow.
-
-## Security
-
-Server-side ownership checks, signed revocable sessions, mutation-origin checks, input validation, bounded requests, encrypted OAuth tokens, and public-address validation for fetched job URLs. Gmail gets a read-only scope; stored excerpts still contain private information. [Security](docs/SECURITY.md) describes protections and deployment responsibilities.
-
-## Not affiliated with or endorsed by DC Comics or Warner Bros.
+This repository currently has no `LICENSE` file; reuse rights are reserved by the owner until a license is added.

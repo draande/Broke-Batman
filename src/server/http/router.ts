@@ -30,7 +30,7 @@ import {
 } from "@/schemas/forms";
 import { computeAnalytics } from "@/lib/analytics";
 import { analyzePosting } from "@/server/integrations/job-postings";
-import { seedDemo, ensureStatuses } from "@/server/demo/seed";
+import { seedDemo, seedDemoInbox, ensureStatuses } from "@/server/demo/seed";
 import { exportData, previewCSV } from "@/server/services/transfers";
 import { intelligenceAPI } from "@/server/http/intelligence-api";
 
@@ -86,6 +86,7 @@ async function handler(request: Request, context: Context): Promise<Response> {
           },
         });
         await seedDemo(db, user.id);
+        await seedDemoInbox(db, user.id);
         await createSession(user.id);
         return Response.json({ ok: true });
       }

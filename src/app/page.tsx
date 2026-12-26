@@ -22,7 +22,7 @@ export default function Landing() {
           </span>
         </Link>
         <div className="landing-nav-actions">
-          <Link href="/login?demo=1" className="text-link">
+          <Link href="/demo" className="text-link">
             Try Demo
           </Link>
           <Link href="/login" className="button secondary">
@@ -51,7 +51,7 @@ export default function Landing() {
             <Link className="button" href="/register">
               Enter the Batcave <ArrowRight size={18} />
             </Link>
-            <Link href="/login?demo=1" className="button secondary">
+            <Link href="/demo" className="button secondary">
               View Demo <ArrowUpRight size={17} />
             </Link>
           </div>

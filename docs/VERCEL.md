@@ -15,13 +15,13 @@ Host Broke Batman for **\$0/month** with no credit card required using **Neon** 
 3. Vercel automatically detects [vercel.json](../vercel.json), which runs `prisma generate && prisma migrate deploy && next build --webpack`.
 4. Before clicking **Deploy**, add these **Environment Variables**:
 
-| Variable           | Value                                                        |
-| ------------------ | ------------------------------------------------------------ |
-| `DATABASE_URL`     | Your Neon **Direct** connection string (`postgresql://...`)  |
-| `SESSION_SECRET`   | 64-char random hex (generate below)                          |
-| `APP_URL`          | `https://<your-project>.vercel.app` (exact final URL)        |
-| `INLINE_MAIL_SYNC` | `true` (runs demo/manual inbox sync inline without a worker) |
-| `DEMO_ENABLED`     | `false` (set `true` only if you want public demo sign-ups)   |
+| Variable           | Value                                                                              |
+| ------------------ | ---------------------------------------------------------------------------------- |
+| `DATABASE_URL`     | Your Neon **Direct** connection string (`postgresql://...`)                        |
+| `SESSION_SECRET`   | 64-char random hex (generate below)                                                |
+| `APP_URL`          | `https://<your-project>.vercel.app` (exact final URL)                              |
+| `INLINE_MAIL_SYNC` | `true` (runs demo/manual inbox sync inline without a worker)                       |
+| `DEMO_ENABLED`     | `true` for a public portfolio demo (`/demo`), `false` for private-only deployments |
 
 Generate `SESSION_SECRET` locally:
 
@@ -45,5 +45,5 @@ Leave these blank for the free core app and fictional demo inbox. Add them later
 ## 4. Verify
 
 1. Open `https://<your-domain>/api/health` → confirm `{"status":"ok"}`.
-2. Open `https://<your-domain>`, create an account, and test adding a case.
-3. With `INLINE_MAIL_SYNC=true`, clicking **Preferences → Batcomputer Integrations → Try fictional inbox demo** populates Bat-Inbox immediately with no separate worker service.
+2. Open `https://<your-domain>`, create an account, or launch the isolated sandbox at `https://<your-domain>/demo` (when `DEMO_ENABLED=true`).
+3. Demo workspaces automatically open with 24 fictional cases, skills, and 5 Bat-Inbox emails routed through the ingestion pipeline. For registered accounts with `INLINE_MAIL_SYNC=true`, clicking **Preferences → Batcomputer Integrations → Try fictional inbox demo** populates Bat-Inbox immediately with no separate worker service.

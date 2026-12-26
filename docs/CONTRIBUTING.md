@@ -1,6 +1,6 @@
 # Contributing
 
-Follow [README setup](../README.md#run-it-locally) with a development database. Never reset personal job-search data. This repository has no license grant; discuss reuse/contributions with the owner first.
+Follow [README setup](../README.md#local-development) with a development database. Never reset personal job-search data. This repository has no license grant; discuss reuse/contributions with the owner first.
 
 Use focused branches such as `fix/inbox-pagination` or `feature/calendar-export`. Services are for coordinating records, not adding layers to a simple query. Keep changes reviewable and explain the behavior they fix.
 
