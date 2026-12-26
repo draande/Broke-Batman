@@ -51,7 +51,9 @@ services:
   worker:
     build:
       context: .
-      dockerfile: Dockerfile.worker
+      dockerfile: Dockerfile
+      target: builder
+    command: ["./node_modules/.bin/tsx", "scripts/mail-worker.ts"]
     environment:
       DATABASE_URL: postgresql://batman:${POSTGRES_PASSWORD:-batman}@db:5432/broke_batman?schema=public
       SESSION_SECRET: ${SESSION_SECRET:?Set SESSION_SECRET in .env}

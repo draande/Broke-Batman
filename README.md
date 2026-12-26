@@ -117,7 +117,7 @@ Set a unique `DEMO_PASSWORD` in `.env`, then `npm run db:seed` creates `bruce@de
 
 For production: set the public `APP_URL` before `npm run build` so static social metadata uses the right origin, then `npm start`. Set `DEMO_ENABLED=true` only if you want public demo workspace creation. A public deployment needs HTTPS and its own secrets/database.
 
-`docker compose up -d db` runs PostgreSQL from [compose.yaml](compose.yaml). The `web` and `worker` services build `Dockerfile` and `Dockerfile.worker` with database/HTTP health checks. For one-project cloud hosting, see [Deploy on Railway](docs/RAILWAY.md). Docker packaging has not been executed in the current local environment.
+`docker compose up -d db` runs PostgreSQL from [compose.yaml](compose.yaml). The `web` and `worker` services build `Dockerfile` with database/HTTP health checks. For free **\$0/month** cloud hosting, see [Deploy Free on Vercel + Neon](docs/VERCEL.md). Docker packaging has not been executed in the current local environment.
 
 </details>
 

@@ -8,7 +8,7 @@ import {
   finishOAuth,
   disconnect,
 } from "@/server/integrations/gmail";
-import { requestSync } from "@/server/jobs/gmail-sync";
+import { requestSync, runSyncJob } from "@/server/jobs/gmail-sync";
 import { canonicalSkill } from "@/lib/skills-intelligence";
 import { buildICS } from "@/lib/ics";
 import {
@@ -111,6 +111,9 @@ export async function intelligenceAPI(
         update: { mode: "demo", state: "connected" },
       });
       await requestSync(userId);
+      if (process.env.INLINE_MAIL_SYNC === "true") {
+        await runSyncJob(userId, true);
+      }
       return Response.json({ ok: true });
     }
     if (id === "disconnect" && method === "POST") {
@@ -120,6 +123,10 @@ export async function intelligenceAPI(
     if (id === "sync" && method === "POST") {
       await limit(`gmail-sync:${userId}`, 30, 3600000);
       await requestSync(userId);
+      if (process.env.INLINE_MAIL_SYNC === "true") {
+        await runSyncJob(userId);
+        return Response.json({ ok: true, queued: false });
+      }
       return Response.json({ ok: true, queued: true }, { status: 202 });
     }
     if (id === "status" && method === "GET") {
