@@ -1,27 +1,40 @@
 # Verification
 
-Upgraded and verified locally on **2026-12-23**, using Windows, Node 24, PostgreSQL 18, and Chromium. Existing data and migrations were preserved; no external deployment was performed.
+Verified locally on **2026-12-23** (Windows, Node 24, PostgreSQL 18, Chromium) and in production on **2026-12-26** (`https://broke-batman.vercel.app`, Vercel Hobby + Neon Postgres 17).
 
-| Check                                 | Result                                                                                                           |
-| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| Prisma config (`prisma.config.ts`)    | Passed; zero deprecation warnings, additive migration `202612230001_utility_belt` applied                        |
-| Vitest config (`vitest.config.mts`)   | Passed; zero ESM/CommonJS config warnings                                                                        |
-| TypeScript (`npm run typecheck`)      | Passed (0 errors)                                                                                                |
-| ESLint (`npm run lint`)               | Passed (0 errors, 0 warnings)                                                                                    |
-| Prettier (`npm run format:check`)     | Passed; all matched files formatted                                                                              |
-| Vitest unit + PostgreSQL integration  | **57 tests passed** across eight files (**46 unit**, **11 integration**)                                         |
-| Production build (`npm run build`)    | Passed with `NODE_USE_SYSTEM_CA=1`; standalone bundle + self-hosted **Oswald**, **DM Sans**, **JetBrains Mono**  |
-| Production Chromium workflows (`e2e`) | **4/4 suites passed** (`case-management`, `flows`, `gmail`, `presentation`)                                      |
-| Themes & operating modes              | Verified Batcave, Wayne Manor, Gotham Noir, Beyond, Detective Vision, Stealth Mode (zero leaks + reload persist) |
-| Responsive viewports                  | Verified 390px mobile (9 routes × 2 themes), 768px tablet, and 1440px desktop with zero horizontal overflow      |
-| Keyboard and accessibility checks     | Ctrl+K, dialog focus containment/Escape, typing-safe Easter egg, reduced motion, primary-button contrast >= 4.5  |
-| Intentional gallery                   | All nine screenshots refreshed and visually inspected via `npm run screenshots`                                  |
-| Local documentation links/images      | Checked with `npm run docs:check` (23 links/images verified)                                                     |
+## Local Checks
+
+| Check                                | Result                                                                                                                     |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
+| Prisma config (`prisma.config.ts`)   | Passed; 3 checked-in migrations applied (`202610030001_initial`, `202610030002_intelligence`, `202612230001_utility_belt`) |
+| Vitest config (`vitest.config.mts`)  | Passed; zero ESM/CommonJS warnings                                                                                         |
+| Formatting (`npm run format:check`)  | Passed                                                                                                                     |
+| TypeScript (`npm run typecheck`)     | Passed (0 errors)                                                                                                          |
+| ESLint (`npm run lint`)              | Passed (0 errors, 0 warnings)                                                                                              |
+| Vitest unit + PostgreSQL integration | **57 tests passed** across 8 files (**46 unit**, **11 integration**)                                                       |
+| Batched demo seed + inbox smoke test | Passed against local PostgreSQL (`619 ms`: 24 cases, 5 inbox emails, 5 skills, 8 pending suggestions)                      |
+| Production build (`npm run build`)   | Passed with `NODE_USE_SYSTEM_CA=1`; self-hosted **Oswald**, **DM Sans**, and **JetBrains Mono**                            |
+| Production Chromium suites (`e2e`)   | **4/4 suites passed** (`case-management`, `flows`, `gmail`, `presentation`)                                                |
+| Secret scan (tracked text files)     | Passed; no real keys, tokens, or remote database URLs matched                                                              |
+
+## Live Production Checks (`https://broke-batman.vercel.app`)
+
+| Check                                                    | Result                                                                                          |
+| -------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `GET /api/health` (`SELECT 1` on Neon Postgres 17)       | `200` `{"status":"ok"}`                                                                         |
+| `GET /`, `/demo`, `/login`, `/register`                  | `200` with CSP, `X-Frame-Options: DENY`, and `X-Content-Type-Options: nosniff`                  |
+| `GET /api/bootstrap` (unauthenticated)                   | `401` (auth guard active)                                                                       |
+| Fresh `/demo` launch (`POST /api/auth/demo`)             | Passed (`4,428 ms`): 24 fictional cases, 5 Bat-Inbox emails, 5 skills, zero page/console errors |
+| Unauthenticated case access                              | `401`                                                                                           |
+| Cross-session demo isolation (second fresh demo session) | `404` on first session's case ID                                                                |
+| 390px mobile layout on live Bat-Inbox                    | Zero horizontal overflow                                                                        |
+| Visual gallery + animated GIF                            | 11 screenshots + `demo-walkthrough.gif` (625 KB) captured from the live deployment              |
 
 ## Remaining Limits
 
-- Real Google consent, live mailbox access, and restricted-scope publication approval require deployment-specific credentials and remain unverified live.
-- Optional AI extraction providers (`openai`, `anthropic`, `gemini`) and external `Ask Alfred` calls are not tested live; deterministic local engines are fully verified with zero AI key.
-- Docker is unavailable on this machine; the updated `Dockerfile` and `compose.yaml` remain unexecuted locally.
+- Real Google OAuth consent, live mailbox access, and restricted-scope publication review require owner-supplied credentials and remain unverified live.
+- Optional AI extraction providers (`openai`, `anthropic`, `gemini`) and external `Ask Alfred` calls are not tested live; deterministic local engines are verified with zero AI key.
+- Docker is unavailable on this machine; `Dockerfile` and `compose.yaml` remain unexecuted locally.
+- Account lifecycle features (password reset, email verification, MFA) and automatic cleanup of expired demo workspaces are not implemented.
 - No `LICENSE` file has been added on the owner's behalf.
-- Deferred deeper refactors: splitting `src/app/app/[[...view]]/page.tsx` into separate App Router segments, modularizing `src/app/globals.css`, and migrating CSP away from `'unsafe-inline'`.
+- Deferred refactors: splitting `src/app/app/[[...view]]/page.tsx` into separate App Router segments, modularizing `src/app/globals.css`, and migrating CSP away from `'unsafe-inline'`.

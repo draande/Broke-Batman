@@ -22,19 +22,25 @@ Open **[broke-batman.vercel.app/demo](https://broke-batman.vercel.app/demo)** an
 
 ## Visual overview
 
+Captured from the live Vercel deployment using fictional demo data.
+
+![Interactive walkthrough of the deployed Broke Batman demo: /demo launch, Mission Control, Cases, Kanban, Bat-Inbox, Utility Belt, Skills, and Analytics](docs/screenshots/demo-walkthrough.gif)
+
 **Mission Control**
 
 ![Mission Control dashboard with metrics, briefing, and upcoming missions](docs/screenshots/dashboard.png)
 
 <details>
-<summary>More views: Cases, Case Detail, Kanban, Bat-Inbox, Skills, and Analytics</summary>
+<summary>More views: Cases, Case Detail, Kanban, Job Extraction, Bat-Inbox, Utility Belt, Skills, and Analytics</summary>
 
 ![Searchable applications table](docs/screenshots/cases.png)
 ![Application detail view with history and actions](docs/screenshots/case-detail.png)
 ![Kanban pipeline board](docs/screenshots/kanban.png)
+![Job posting extraction modal with parsed fictional role](docs/screenshots/job-extraction.png)
 ![Bat-Inbox with evidence and pending suggestions](docs/screenshots/bat-inbox.png)
-![Bat-Inbox in daylight theme](docs/screenshots/bat-inbox-daylight.png)
+![Bat-Inbox in Wayne Manor daylight theme](docs/screenshots/bat-inbox-daylight.png)
 ![Bat-Inbox mobile layout at 390px](docs/screenshots/bat-inbox-mobile.png)
+![Utility Belt with four Gotham themes and operating modes](docs/screenshots/utility-belt.png)
 ![Skills profile and demand gap view](docs/screenshots/skills-profile.png)
 ![Hiring analytics and historical funnel](docs/screenshots/intelligence-expanded.png)
 
