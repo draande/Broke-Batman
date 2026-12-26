@@ -30,11 +30,13 @@ Verified locally on **2026-12-23** (Windows, Node 24, PostgreSQL 18, Chromium) a
 | 390px mobile layout on live Bat-Inbox                    | Zero horizontal overflow                                                                        |
 | Visual gallery + animated GIF                            | 11 screenshots + `demo-walkthrough.gif` (625 KB) captured from the live deployment              |
 
+| Docker Compose (`Dockerfile`, `compose.yaml`) | Passed (Docker 29.10 / Compose v5.8): `web` (`346 MB`, healthy), `worker` (`2.44 GB`, up), `postgres:17-alpine` (healthy), 3 migrations applied, `/api/health` `200`, `/demo` `200`, `POST /api/auth/demo` `200` |
+
 ## Remaining Limits
 
 - Real Google OAuth consent, live mailbox access, and restricted-scope publication review require owner-supplied credentials and remain unverified live.
 - Optional AI extraction providers (`openai`, `anthropic`, `gemini`) and external `Ask Alfred` calls are not tested live; deterministic local engines are verified with zero AI key.
-- Docker is unavailable on this machine; `Dockerfile` and `compose.yaml` remain unexecuted locally.
+- The Docker `worker` image reuses the `builder` stage (`2.44 GB`) for simplicity rather than shipping a separate trimmed runtime target.
 - Account lifecycle features (password reset, email verification, MFA) and automatic cleanup of expired demo workspaces are not implemented.
 - No `LICENSE` file has been added on the owner's behalf.
 - Deferred refactors: splitting `src/app/app/[[...view]]/page.tsx` into separate App Router segments, modularizing `src/app/globals.css`, and migrating CSP away from `'unsafe-inline'`.

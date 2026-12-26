@@ -12,7 +12,6 @@ const dmSans = DM_Sans({
 
 const oswald = Oswald({
   subsets: ["latin"],
-  weight: ["500", "600", "700"],
   variable: "--font-oswald",
   display: "swap",
 });

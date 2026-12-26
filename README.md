@@ -159,7 +159,7 @@ Production runs on **Vercel Hobby (`$0/mo`) + Neon Postgres 17 Free (`$0/mo`)**:
 - `INLINE_MAIL_SYNC=true` handles demo and manual syncs inline with no separate worker service.
 - `DEMO_ENABLED=true` enables isolated public demo workspaces on `/demo`.
 - `GET /api/health` runs `SELECT 1` against Neon and returns `{"status":"ok"}`.
-- Self-hosted Docker Compose (`Dockerfile`, `compose.yaml`) includes `db`, `web`, and `worker` services with health checks (unexecuted locally because Docker is not installed on the development machine). See [Deploy Free on Vercel + Neon](docs/VERCEL.md).
+- Self-hosted Docker Compose (`Dockerfile`, `compose.yaml`) includes `db`, `web`, and `worker` services with health checks. Verified locally with Docker 29 / Compose v5: `web` (`346 MB`, non-root standalone Alpine), `worker` (`2.44 GB`, reuses `builder` stage), `postgres:17-alpine`, and all 3 migrations via `docker compose run --rm --no-deps worker ./node_modules/.bin/prisma migrate deploy`. See [Deploy Free on Vercel + Neon](docs/VERCEL.md).
 
 ## Local development
 

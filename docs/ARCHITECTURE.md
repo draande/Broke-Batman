@@ -42,4 +42,4 @@ Pure calculations live in `lib/analytics.ts`, `lib/case-health.ts`, `lib/email-i
 
 Vitest tests logic and PostgreSQL transactions. Playwright tests browser workflows. CI starts PostgreSQL, deploys migrations, runs checks/tests/build, then Chromium against production plus a demo worker.
 
-`scripts/start.mjs` starts the standalone build and copies static/public assets. Docker has a non-root runtime image; execution is unverified locally. Deployment needs HTTPS, persistent storage, independent secrets, backups, and a supervised worker for Gmail.
+`scripts/start.mjs` starts the standalone build and copies static/public assets. Docker builds a non-root standalone `web` image (`346 MB`) and a `worker` image (`2.44 GB`, reusing `builder`), verified with Compose against PostgreSQL 17. Deployment needs HTTPS, persistent storage, independent secrets, backups, and a supervised worker for Gmail (or `INLINE_MAIL_SYNC=true` on serverless hosts).
